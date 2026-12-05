@@ -127,6 +127,35 @@ class VolleyballAndRemovalTests(@Autowired val mvc: MockMvc, @Autowired val serv
             .andExpect(jsonPath("$.volleyball.myMembership").doesNotExist())
     }
 
+    @Test
+    fun `gym and address are saved and shown with a Google Maps link and preview`() {
+        val admin = admin()
+        val id = createEvent(admin, type = "VOLLEYBALL")
+        val friend = login("Mappa", "Amica")
+
+        // No place yet: no map on the page
+        mvc.perform(get("/events/$id").session(friend))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("google.com/maps"))))
+
+        mvc.perform(
+            post("/admin/events/$id").session(admin)
+                .param("title", "Partita").param("votingOpen", "true")
+                .param("courtHourlyCost", "50").param("courtHours", "2").param("maxPeople", "12")
+                .param("dailyFee", "3").param("membershipFee", "15")
+                .param("venueName", " Palestra Comunale ").param("venueAddress", "Via Roma 1, Torino")
+        ).andExpect(status().is3xxRedirection)
+
+        mvc.perform(get("/admin/events/$id").session(admin))
+            .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("venueName", org.hamcrest.Matchers.equalTo("Palestra Comunale"))))
+
+        val html = mvc.perform(get("/events/$id").session(friend)).andExpect(status().isOk)
+            .andReturn().response.contentAsString
+        val query = "Palestra%20Comunale,%20Via%20Roma%201,%20Torino"
+        kotlin.test.assertContains(html, "Via Roma 1, Torino")
+        kotlin.test.assertContains(html, "https://www.google.com/maps/search/?api=1&amp;query=$query")
+        kotlin.test.assertContains(html, "https://www.google.com/maps?q=$query&amp;output=embed")
+    }
+
     // --- participant removal ------------------------------------------------
 
     @Test

@@ -195,6 +195,8 @@ class AdminController(private val events: EventService) {
         finalDate = e.finalDate
         finalStart = e.finalStart
         finalEnd = e.finalEnd
+        venueName = e.venueName
+        venueAddress = e.venueAddress
         (e.pricing() ?: Pricing.DEFAULT).let {
             courtHourlyCost = it.courtHourlyCost
             courtHours = it.courtHours

@@ -48,6 +48,18 @@ class Event(
     var finalStart: LocalTime? = null
     var finalEnd: LocalTime? = null
 
+    // Where the event takes place (volleyball: gym name and address), shown with a map.
+    @Column(length = 120) var venueName: String? = null
+    @Column(length = 300) var venueAddress: String? = null
+
+    /** Text to search on Google Maps, or null when no place was entered. */
+    fun mapQuery(): String? = listOfNotNull(venueName, venueAddress).joinToString(", ").ifBlank { null }
+
+    fun applyVenue(name: String?, address: String?) {
+        venueName = name?.trim()?.ifBlank { null }
+        venueAddress = address?.trim()?.ifBlank { null }
+    }
+
     // Volleyball costs (null for other event types).
     var courtHourlyCost: BigDecimal? = null
     var courtHours: BigDecimal? = null

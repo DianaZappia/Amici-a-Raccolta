@@ -19,8 +19,10 @@ import java.util.Locale
 /** Error returned by the JSON API as {code, message}; the message is shown to the user. */
 class ApiException(val status: HttpStatus, val code: String, override val message: String) : RuntimeException(message)
 
-/** Volleyball cost fields shared by the "new event" and "edit event" forms. */
-open class PricingFields {
+/** Volleyball fields (costs and gym) shared by the "new event" and "edit event" forms. */
+open class VolleyballFields {
+    var venueName: String? = null
+    var venueAddress: String? = null
     var courtHourlyCost: BigDecimal? = Pricing.DEFAULT.courtHourlyCost
     var courtHours: BigDecimal? = Pricing.DEFAULT.courtHours
     var maxPeople: Int? = Pricing.DEFAULT.people
@@ -32,13 +34,15 @@ open class PricingFields {
         if (money.any { it == null || it.signum() < 0 || it > BigDecimal(10_000) }) add("Inserisci costi validi (0 o più euro).")
         if (courtHours == null || courtHours!!.signum() <= 0 || courtHours!! > BigDecimal(24)) add("Ore di campo non valide.")
         if (maxPeople == null || maxPeople!! !in 1..100) add("Il numero di persone deve essere tra 1 e 100.")
+        if ((venueName?.trim()?.length ?: 0) > 120) add("Nome della palestra troppo lungo (max 120 caratteri).")
+        if ((venueAddress?.trim()?.length ?: 0) > 300) add("Indirizzo troppo lungo (max 300 caratteri).")
     }
 
     fun toPricing() = Pricing(courtHourlyCost!!, courtHours!!, maxPeople!!, dailyFee!!, membershipFee!!)
 }
 
 /** Data entered by the admin in the "New event" form. */
-class EventForm : PricingFields() {
+class EventForm : VolleyballFields() {
     var type: EventType = EventType.GENERIC
     var title: String = ""
     var description: String? = null
@@ -56,7 +60,7 @@ class EventForm : PricingFields() {
 }
 
 /** Data of the admin "Edit event" form. */
-class EventSettingsForm : PricingFields() {
+class EventSettingsForm : VolleyballFields() {
     var title: String = ""
     var description: String? = null
     var votingOpen: Boolean = false
@@ -214,7 +218,10 @@ class EventService(
             slotMinutes = form.slotMinutes,
         )
         event.type = form.type
-        if (form.type == EventType.VOLLEYBALL) event.applyPricing(form.toPricing())
+        if (form.type == EventType.VOLLEYBALL) {
+            event.applyPricing(form.toPricing())
+            event.applyVenue(form.venueName, form.venueAddress)
+        }
         SlotGenerator.generate(form).forEach {
             event.slots += Slot(event = event, slotDate = it.date, startTime = it.start, endTime = it.end)
         }
@@ -353,7 +360,10 @@ class EventService(
         e.finalDate = f.finalDate
         e.finalStart = f.finalDate?.let { f.finalStart }
         e.finalEnd = e.finalStart?.let { f.finalEnd }
-        if (e.type == EventType.VOLLEYBALL) e.applyPricing(f.toPricing())
+        if (e.type == EventType.VOLLEYBALL) {
+            e.applyPricing(f.toPricing())
+            e.applyVenue(f.venueName, f.venueAddress)
+        }
     }
 
     @Transactional

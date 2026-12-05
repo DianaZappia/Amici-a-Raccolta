@@ -11,6 +11,22 @@
     <p class="description" th:if="${event.description}" th:text="${event.description}"></p>
 
     <div class="alert final" id="final" hidden></div>
+
+    <!-- Where we play: gym, address and Google Maps preview (no API key needed) -->
+    <section class="card venue" th:if="${event.mapQuery() != null}">
+        <div class="venue-head">
+            <div>
+                <h2>📍 Dove si gioca</h2>
+                <strong th:if="${event.venueName}" th:text="${event.venueName}">Palestra</strong>
+                <div class="muted" th:if="${event.venueAddress}" th:text="${event.venueAddress}">Indirizzo</div>
+            </div>
+            <a class="button" target="_blank" rel="noopener"
+               th:href="@{https://www.google.com/maps/search/(api=1,query=${event.mapQuery()})}">Apri in Google Maps ↗</a>
+        </div>
+        <iframe class="map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+                th:title="'Mappa: ' + ${event.mapQuery()}"
+                th:src="@{https://www.google.com/maps(q=${event.mapQuery()},output=embed)}"></iframe>
+    </section>
     <div class="alert warn" id="notice" role="alert" hidden></div>
     <div class="alert warn" th:unless="${event.votingOpen}">Le votazioni sono chiuse: puoi solo vedere i risultati.</div>
 
