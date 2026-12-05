@@ -1,13 +1,13 @@
 /*
- * Griglia giorni x orari, usata sia dalla pagina evento sia da quella di gestione admin.
+ * Days x times grid, used by both the event page and the admin management page.
  *
- * Grid.build(table, data, opts) disegna la tabella. opts:
- *   paint(cell)              -> aggiorna l'aspetto di una casella (cell = {td, btn, slot, day})
- *   onCell(cell)             -> click/tap su una casella  (cell = {td, slot, day})
- *   onRow(day) / onCol(time) -> click sull'intestazione di riga / colonna (facoltativi)
- *   dragValue(cell)          -> se presente abilita il trascinamento col mouse: valore da applicare
- *   onDrag(cell, value)      -> applica il valore alla casella durante il trascinamento
- * Restituisce { cells: Map<slotId, cell>, repaint() }.
+ * Grid.build(table, data, opts) draws the table. opts:
+ *   paint(cell)              -> updates how a cell looks (cell = {td, btn, slot, day})
+ *   onCell(cell)             -> click/tap on a cell
+ *   onRow(day) / onCol(time) -> click on a row / column header (optional)
+ *   dragValue(cell)          -> if present, enables mouse dragging: value to apply
+ *   onDrag(cell, value)      -> applies the value to a cell while dragging
+ * Returns { cells: Map<slotId, cell>, repaint() }.
  */
 window.Grid = (() => {
   function el(tag, cls, text) {

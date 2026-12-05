@@ -38,7 +38,7 @@ dependencies {
     testRuntimeOnly("com.h2database:h2")
 }
 
-// Le entity JPA devono essere "open" per i proxy di Hibernate.
+// JPA entities must be "open" for Hibernate proxies.
 allOpen {
     annotation("jakarta.persistence.Entity")
     annotation("jakarta.persistence.MappedSuperclass")

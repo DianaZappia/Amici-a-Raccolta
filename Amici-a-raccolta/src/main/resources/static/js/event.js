@@ -1,4 +1,4 @@
-/* Pagina evento: inserimento delle proprie disponibilita' e visualizzazione dei risultati. */
+/* Event page: entering your own availability and viewing the results. */
 (() => {
   const app = document.getElementById('app');
   const eventId = app.dataset.eventId;
@@ -6,15 +6,15 @@
   const table = $('grid');
   const statusEl = $('save-status');
 
-  let data = null;          // ultima risposta del server
-  let selected = new Set(); // slot in cui IO sono disponibile (verita' locale)
+  let data = null;          // latest server response
+  let selected = new Set(); // slots where I am available (local source of truth)
   let mode = 'vote';
-  let version = 0;          // incrementa a ogni modifica locale
+  let version = 0;          // incremented on every local change
   let savedVersion = 0;
   let saving = false, saveTimer = null, retryTimer = null;
   let detailSlotId = null;
 
-  // ---------- dati ----------
+  // ---------- data ----------
   async function load() {
     const res = await fetch(`/api/events/${eventId}`, { headers: { Accept: 'application/json' } });
     if (res.status === 401) { location.href = '/login?next=' + encodeURIComponent(location.pathname); return; }
@@ -28,14 +28,14 @@
   const me = () => data.me.id;
   const hasResponded = () => version > 0 || data.participants.some((p) => p.id === me());
 
-  /** Partecipanti, includendo me appena inizio a compilare. */
+  /** Participants, including me as soon as I start filling in. */
   function people() {
     const list = data.participants.slice();
     if (!list.some((p) => p.id === me()) && hasResponded()) list.push(data.me);
     return list.sort((a, b) => a.name.localeCompare(b.name, 'it'));
   }
 
-  /** Id dei disponibili in uno slot, con le mie modifiche locali non ancora salvate. */
+  /** Ids of people available in a slot, including my unsaved local changes. */
   function availableIn(slotId) {
     const ids = (data.availability[slotId] || []).filter((id) => id !== me());
     if (selected.has(slotId)) ids.push(me());
@@ -44,7 +44,7 @@
 
   const allSlots = () => data.days.flatMap((d) => d.slots.map((s) => ({ slot: s, day: d })));
 
-  // ---------- salvataggio automatico ----------
+  // ---------- autosave ----------
   function changed() {
     version++;
     setStatus('Modifiche non salvate…', 'pending');
@@ -69,7 +69,7 @@
       if (res.status === 409) { setStatus('Le votazioni sono state chiuse.', 'error'); return; }
       if (!res.ok) throw new Error(res.status);
       const fresh = await res.json();
-      data = fresh; // "selected" resta la verita' locale
+      data = fresh; // "selected" stays the local source of truth
       savedVersion = sentVersion;
       if (savedVersion === version) setStatus('Salvato ✓', 'ok');
       renderSide();
@@ -91,7 +91,7 @@
     if (version !== savedVersion) { e.preventDefault(); e.returnValue = ''; }
   });
 
-  // ---------- modifiche ----------
+  // ---------- changes ----------
   function setMany(slotIds, value) {
     if (!data.votingOpen) return;
     let any = false;
@@ -106,10 +106,10 @@
     if (any) changed();
   }
 
-  /** Seleziona tutto il gruppo se non e' tutto selezionato, altrimenti lo svuota. */
+  /** Selects the whole group unless it is fully selected, otherwise clears it. */
   const toggleGroup = (ids) => setMany(ids, !ids.every((id) => selected.has(id)));
 
-  // ---------- disegno ----------
+  // ---------- rendering ----------
   function paintVote(c) {
     const on = selected.has(c.slot.id);
     c.td.classList.toggle('on', on);

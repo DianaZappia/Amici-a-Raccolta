@@ -1,4 +1,4 @@
-/* Gestione admin: attiva/disattiva singole fasce orarie. */
+/* Admin management: enable/disable single time slots. */
 (() => {
   const app = document.getElementById('admin-app');
   const eventId = app.dataset.eventId;

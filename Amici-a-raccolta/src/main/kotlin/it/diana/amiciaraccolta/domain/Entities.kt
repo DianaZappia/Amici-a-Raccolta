@@ -5,17 +5,17 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
-/** Una persona che ha fatto login almeno una volta (identificata da nome e cognome). */
+/** A person who logged in at least once (identified by first and last name). */
 @Entity
 @Table(name = "participants")
 class Participant(
     @Column(nullable = false) var displayName: String,
-    /** Nome normalizzato (minuscolo, senza accenti/spazi doppi): evita doppioni come "mario  ROSSI". */
+    /** Normalized name (lowercase, no accents/double spaces): avoids duplicates like "mario  ROSSI". */
     @Column(nullable = false, unique = true) var nameKey: String,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) var id: Long? = null,
 )
 
-/** Un evento per cui raccogliere le disponibilita'. */
+/** An event for which availabilities are collected. */
 @Entity
 @Table(name = "events")
 class Event(
@@ -33,7 +33,7 @@ class Event(
     var slots: MutableList<Slot> = mutableListOf()
 }
 
-/** Una fascia oraria di un giorno (es. 7 dicembre 18:00-20:00). */
+/** A time slot on a given day (e.g. December 7, 18:00-20:00). */
 @Entity
 @Table(name = "slots")
 class Slot(
@@ -41,12 +41,12 @@ class Slot(
     @Column(nullable = false) var slotDate: LocalDate,
     @Column(nullable = false) var startTime: LocalTime,
     @Column(nullable = false) var endTime: LocalTime,
-    /** L'admin puo' disattivare singole fasce senza ricreare l'evento. */
+    /** The admin can disable single slots without recreating the event. */
     @Column(nullable = false) var active: Boolean = true,
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) var id: Long? = null,
 )
 
-/** "Questa persona e' disponibile in questo slot". */
+/** "This person is available in this slot". */
 @Entity
 @Table(
     name = "availabilities",
@@ -58,7 +58,7 @@ class Availability(
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) var id: Long? = null,
 )
 
-/** Chi ha risposto a un evento (anche chi non e' disponibile in nessuno slot). */
+/** Who answered an event (including people available in no slot at all). */
 @Entity
 @Table(
     name = "event_responses",

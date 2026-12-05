@@ -19,7 +19,7 @@ class SlotGeneratorTest {
     }.apply(block)
 
     @Test
-    fun `slot consecutivi da 2 ore dal 7 al 31 dicembre`() {
+    fun `back-to-back 2-hour slots from December 7 to 31`() {
         val slots = SlotGenerator.generate(form())
         assertEquals(25 * 6, slots.size)
         assertEquals(LocalTime.of(10, 0), slots.first().start)
@@ -28,21 +28,21 @@ class SlotGeneratorTest {
     }
 
     @Test
-    fun `mezzanotte come fine giornata`() {
+    fun `midnight as end of day`() {
         val slots = SlotGenerator.generate(form { dayStart = LocalTime.of(20, 0); dayEnd = LocalTime.MIDNIGHT })
         assertEquals(25 * 2, slots.size)
         assertEquals(LocalTime.MIDNIGHT, slots[1].end)
     }
 
     @Test
-    fun `slot sovrapposti e solo weekend`() {
+    fun `overlapping slots on weekends only`() {
         val slots = SlotGenerator.generate(form { stepMinutes = 60; weekdays = mutableListOf(6, 7) })
-        // 7-31 dicembre 2026: sabati 12,19,26 e domeniche 13,20,27 = 6 giorni; 10..20 = 11 inizi
+        // December 7-31, 2026: Saturdays 12,19,26 and Sundays 13,20,27 = 6 days; 10..20 = 11 starts
         assertEquals(6 * 11, slots.size)
     }
 
     @Test
-    fun `errori di validazione`() {
+    fun `validation errors`() {
         assertTrue(SlotGenerator.validate(form { endDate = LocalDate.of(2026, 12, 1) }).isNotEmpty())
         assertTrue(SlotGenerator.validate(form { dayEnd = LocalTime.of(11, 0) }).isNotEmpty())
         assertTrue(SlotGenerator.validate(form { title = " " }).isNotEmpty())
@@ -51,7 +51,7 @@ class SlotGeneratorTest {
 
 class NamesTest {
     @Test
-    fun `nomi scritti in modi diversi sono la stessa persona`() {
+    fun `names written differently are the same person`() {
         assertEquals(Names.key("Diana", "Zappia"), Names.key("  diana ", "ZAPPIA"))
         assertEquals(Names.key("Nicolò", "Rossi"), Names.key("nicolo", "rossi"))
         assertEquals("Anna Maria D'Angelo-Bianchi", Names.display("anna  maria", "d'angelo-bianchi"))

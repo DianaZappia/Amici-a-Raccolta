@@ -22,14 +22,14 @@ class AmiciARaccoltaApplicationTests(@Autowired val mvc: MockMvc) {
     }
 
     @Test
-    fun `senza login si viene mandati al login`() {
+    fun `anonymous users are redirected to login`() {
         mvc.perform(get("/")).andExpect(status().is3xxRedirection)
             .andExpect(redirectedUrlPattern("/login?next=*"))
         mvc.perform(get("/api/events/1")).andExpect(status().isUnauthorized)
     }
 
     @Test
-    fun `l'admin deve inserire la password`() {
+    fun `admin must enter the password`() {
         mvc.perform(post("/login").param("firstName", "Diana").param("lastName", "Zappia"))
             .andExpect(status().isOk).andExpect(model().attribute("askPassword", true))
         mvc.perform(post("/login").param("firstName", "Diana").param("lastName", "Zappia").param("password", "sbagliata"))
@@ -37,11 +37,11 @@ class AmiciARaccoltaApplicationTests(@Autowired val mvc: MockMvc) {
     }
 
     @Test
-    fun `flusso completo crea evento, vota e vedi risultati`() {
+    fun `full flow create event, vote and see results`() {
         val admin = login("diana", "zappia", "test-password")
         val friend = login("Mario", "Rossi")
 
-        // Un amico non puo' creare eventi
+        // A friend cannot create events
         mvc.perform(get("/admin/events/new").session(friend)).andExpect(status().isForbidden)
 
         val location = mvc.perform(
@@ -72,7 +72,7 @@ class AmiciARaccoltaApplicationTests(@Autowired val mvc: MockMvc) {
             .andExpect(jsonPath("$.mySlotIds.length()").value(1))
             .andExpect(jsonPath("$.availability.$firstSlot.length()").value(1))
 
-        // Disattivato dall'admin, lo slot sparisce dai risultati
+        // Once disabled by the admin, the slot disappears from the results
         mvc.perform(
             put("/api/admin/events/$id/slots/$firstSlot").session(admin)
                 .contentType(MediaType.APPLICATION_JSON).content("""{"active":false}""")
@@ -80,7 +80,7 @@ class AmiciARaccoltaApplicationTests(@Autowired val mvc: MockMvc) {
         mvc.perform(get("/api/events/$id").session(friend))
             .andExpect(jsonPath("$.mySlotIds.length()").value(0))
 
-        // Votazioni chiuse: niente piu' modifiche
+        // Voting closed: no more changes
         mvc.perform(post("/admin/events/$id").session(admin).param("title", "Cena di Natale"))
             .andExpect(status().is3xxRedirection)
         mvc.perform(

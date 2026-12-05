@@ -1,57 +1,59 @@
 # Amici a raccolta 📅
 
-Web app per trovare una fascia oraria in cui tutti gli amici sono liberi.
+A web app to find a time slot when all your friends are free.
 
-- **Admin** (di default *Diana Zappia*, con password): crea eventi scegliendo il periodo, i giorni della
-  settimana, gli orari e la durata delle fasce (es. 7–31 dicembre, 10:00–22:00, fasce da 2 ore);
-  può disattivare singole fasce, chiudere le votazioni ed eliminare l'evento.
-- **Amici**: entrano con nome e cognome (niente registrazione), toccano le caselle in cui sono liberi
-  (o un intero giorno / un'intera colonna) e il salvataggio è automatico.
-- **Risultati**: mappa di calore con il numero di disponibili per fascia, chi c'è e chi manca,
-  e le 5 opzioni migliori in alto (★ = ci sono tutti).
+- **Admin** (*Diana Zappia* by default, with a password): creates events by choosing the date range, the
+  days of the week, the daily hours and the slot length (e.g. December 7–31, 10:00–22:00, 2-hour slots);
+  can disable single slots, close voting and delete the event.
+- **Friends**: log in with first and last name (no sign-up), tap the cells when they are free
+  (or a whole day / a whole column) and changes are saved automatically.
+- **Results**: heat map with the number of available people per slot, who is in and who is missing,
+  and the 5 best options at the top (★ = everyone is available).
 
-## Avvio in locale
+The user interface is in Italian.
 
-Serve Docker (per Postgres, avviato in automatico da `compose.yaml`) e Java 17.
+## Running locally
+
+Requires Docker (for Postgres, started automatically from `compose.yaml`) and Java 17.
 
 ```bash
-ADMIN_PASSWORD=la-tua-password ./gradlew bootRun     # PowerShell: $env:ADMIN_PASSWORD="..."; ./gradlew bootRun
+ADMIN_PASSWORD=your-password ./gradlew bootRun     # PowerShell: $env:ADMIN_PASSWORD="..."; ./gradlew bootRun
 ```
 
-Poi apri http://localhost:8080. Se `ADMIN_PASSWORD` non è impostata, all'avvio ne viene generata una
-temporanea e stampata nei log.
+Then open http://localhost:8080. If `ADMIN_PASSWORD` is not set, a temporary one is generated at
+startup and printed to the logs.
 
-Test: `./gradlew test` (usano un database H2 in memoria, non serve Docker).
+Tests: `./gradlew test` (they use an in-memory H2 database, no Docker needed).
 
-## Messa online
+## Deploying
 
-L'app è un normale container (vedi `Dockerfile`) e ha bisogno di un database Postgres.
-Variabili d'ambiente da impostare sul servizio di hosting (es. Render, Railway, Fly.io):
+The app is a regular container (see `Dockerfile`) and needs a Postgres database.
+Environment variables to set on the hosting service (e.g. Render, Railway, Fly.io):
 
-| Variabile | Esempio |
+| Variable | Example |
 |---|---|
-| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://host:5432/nomedb?sslmode=require` |
-| `SPRING_DATASOURCE_USERNAME` | utente del database |
-| `SPRING_DATASOURCE_PASSWORD` | password del database |
-| `ADMIN_PASSWORD` | password dell'admin |
-| `PORT` | di solito impostata dall'hosting (default 8080) |
+| `SPRING_DATASOURCE_URL` | `jdbc:postgresql://host:5432/dbname?sslmode=require` |
+| `SPRING_DATASOURCE_USERNAME` | database user |
+| `SPRING_DATASOURCE_PASSWORD` | database password |
+| `ADMIN_PASSWORD` | admin password |
+| `PORT` | usually set by the host (default 8080) |
 
-Le tabelle vengono create/aggiornate automaticamente all'avvio.
+Tables are created/updated automatically at startup.
 
-## Personalizzare
+## Customizing
 
-- **Chi è l'admin**: `app.admin.first-name` / `app.admin.last-name` in `src/main/resources/application.properties`
-  (oppure le variabili `APP_ADMIN_FIRST_NAME` / `APP_ADMIN_LAST_NAME`).
-- **Nuovo evento**: basta crearlo dall'interfaccia (pulsante "+ Nuovo evento"), senza toccare il codice.
-- **Valori proposti nel form** (orari, durata): classe `EventForm` in `service/EventService.kt`.
-- **Colori e aspetto**: `src/main/resources/static/css/app.css` (variabili in cima al file).
+- **Who the admin is**: `app.admin.first-name` / `app.admin.last-name` in `src/main/resources/application.properties`
+  (or the `APP_ADMIN_FIRST_NAME` / `APP_ADMIN_LAST_NAME` environment variables).
+- **New event**: just create it from the UI ("+ Nuovo evento" button), no code changes needed.
+- **Default form values** (hours, slot length): the `EventForm` class in `service/EventService.kt`.
+- **Colors and look**: `src/main/resources/static/css/app.css` (variables at the top of the file).
 
-## Struttura
+## Structure
 
-| Cartella | Contenuto |
+| Folder | Contents |
 |---|---|
-| `domain/` | Entità JPA (partecipanti, eventi, fasce, disponibilità) e repository |
-| `auth/` | Login con nome e cognome, password admin, protezione delle pagine |
-| `service/` | Generazione delle fasce e logica di voto/risultati |
-| `web/` | Controller delle pagine e API JSON usate dalla griglia |
-| `templates/`, `static/` | Pagine Thymeleaf, CSS e JavaScript (senza framework) |
+| `domain/` | JPA entities (participants, events, slots, availabilities) and repositories |
+| `auth/` | First/last-name login, admin password, page protection |
+| `service/` | Slot generation and voting/results logic |
+| `web/` | Page controllers and the JSON API used by the grid |
+| `templates/`, `static/` | Thymeleaf pages, CSS and plain JavaScript (no framework) |

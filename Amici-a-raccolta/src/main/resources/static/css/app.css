@@ -79,7 +79,7 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .alert.ok { background: var(--on-soft); color: var(--primary-dark); }
 .alert.warn { background: var(--warn-bg); }
 
-/* --- elenco eventi --- */
+/* --- event list --- */
 .event-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .6rem; }
 .event-item { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .event-link { display: flex; flex-direction: column; gap: .2rem; text-decoration: none; color: inherit; flex: 1; }
@@ -100,7 +100,7 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .save-status[data-kind=pending] { color: var(--muted); }
 .save-status[data-kind=error] { color: var(--danger); font-weight: 600; }
 
-/* --- griglia --- */
+/* --- grid --- */
 .grid-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .grid { border-collapse: separate; border-spacing: 0; width: 100%; user-select: none; }
 .grid th, .grid td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0; }
@@ -119,18 +119,18 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 }
 .cell-btn:focus-visible { outline: 3px solid var(--primary); outline-offset: -3px; }
 
-/* modalita' voto */
+/* vote mode */
 .grid.vote td.cell:hover { background-color: var(--on-soft); }
 .grid.vote td.cell.on { background-color: var(--on); color: #fff; }
 
-/* modalita' risultati: intensita' proporzionale ai disponibili */
+/* results mode: intensity proportional to available people */
 .grid.results td.cell { background-color: rgb(47 158 118 / calc(var(--p, 0) * 0.85)); }
 .grid.results td.cell.zero { background-color: transparent; color: var(--muted); }
 .grid.results td.cell.all { background-color: #f2b705; color: #3a2c00; }
 .grid.results td.cell.all .cell-btn::after { content: " ★"; }
 .grid.results td.cell.selected { outline: 3px solid var(--text); outline-offset: -3px; }
 
-/* admin: fasce disattivate */
+/* admin: disabled slots */
 .grid.admin .cell-btn { font-weight: 500; font-size: .85rem; color: var(--primary-dark); }
 .grid.admin td.cell { background: var(--on-soft); }
 .grid.admin td.cell.off { background: #eee; }

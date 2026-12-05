@@ -15,20 +15,20 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/** Dati inseriti dall'admin nel form "Nuovo evento". */
+/** Data entered by the admin in the "New event" form. */
 class EventForm {
     var title: String = ""
     var description: String? = null
     var startDate: LocalDate? = null
     var endDate: LocalDate? = null
-    /** Durata di ogni slot, in minuti (default 2 ore). */
+    /** Length of each slot, in minutes (default 2 hours). */
     var slotMinutes: Int = 120
-    /** Ogni quanti minuti inizia uno slot: uguale alla durata = slot consecutivi senza sovrapposizioni. */
+    /** Minutes between slot starts: equal to the length = back-to-back slots with no overlap. */
     var stepMinutes: Int = 120
     var dayStart: LocalTime? = LocalTime.of(10, 0)
-    /** 00:00 significa "mezzanotte, fine giornata". */
+    /** 00:00 means "midnight, end of the day". */
     var dayEnd: LocalTime? = LocalTime.of(22, 0)
-    /** Giorni della settimana inclusi, 1 = lunedi' ... 7 = domenica. */
+    /** Included days of the week, 1 = Monday ... 7 = Sunday. */
     var weekdays: MutableList<Int> = (1..7).toMutableList()
 }
 
@@ -80,7 +80,7 @@ object SlotGenerator {
     private fun minutesToTime(m: Int) = LocalTime.ofSecondOfDay(((m % (24 * 60)) * 60).toLong())
 }
 
-// --- DTO restituiti alle pagine (JSON) -------------------------------------
+// --- DTOs returned to the pages (JSON) -------------------------------------
 data class SlotView(val id: Long, val start: String, val end: String, val active: Boolean)
 data class DayView(val date: String, val label: String, val weekend: Boolean, val slots: List<SlotView>)
 data class PersonView(val id: Long, val name: String)
@@ -92,7 +92,7 @@ data class EventView(
     val times: List<String>,
     val days: List<DayView>,
     val participants: List<PersonView>,
-    /** slotId -> id dei partecipanti disponibili */
+    /** slotId -> ids of the available participants */
     val availability: Map<Long, List<Long>>,
     val me: PersonView,
     val mySlotIds: List<Long>,
@@ -179,7 +179,7 @@ class EventService(
         )
     }
 
-    /** Sostituisce tutte le disponibilita' dell'utente per l'evento con quelle indicate. */
+    /** Replaces all of the user's availabilities for the event with the given ones. */
     @Transactional
     fun saveAvailability(eventId: Long, user: CurrentUser, slotIds: Collection<Long>) {
         val event = find(eventId)
@@ -200,7 +200,7 @@ class EventService(
         responses.save(response)
     }
 
-    // --- Operazioni admin ---------------------------------------------------
+    // --- Admin operations ---------------------------------------------------
 
     @Transactional(readOnly = true)
     fun get(eventId: Long): Event = find(eventId)

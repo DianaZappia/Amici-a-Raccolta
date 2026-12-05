@@ -25,7 +25,7 @@ data class AdminProperties(
     val password: String = "",
 )
 
-/** L'utente loggato, salvato nella sessione HTTP. */
+/** The logged-in user, stored in the HTTP session. */
 data class CurrentUser(val participantId: Long, val name: String, val admin: Boolean) : Serializable
 
 private const val SESSION_KEY = "currentUser"
@@ -42,7 +42,7 @@ object Names {
     fun display(first: String, last: String): String =
         "${clean(first)} ${clean(last)}".trim().split(' ').joinToString(" ") { capitalizeParts(it) }
 
-    /** Chiave di confronto: minuscolo, senza accenti e spazi doppi. "Mària Rossi" == "maria  rossi" */
+    /** Comparison key: lowercase, no accents, no double spaces. "Mària Rossi" == "maria  rossi" */
     fun key(first: String, last: String): String =
         Normalizer.normalize("${clean(first)} ${clean(last)}".trim(), Normalizer.Form.NFD)
             .replace(Regex("\\p{M}+"), "")
@@ -50,7 +50,7 @@ object Names {
 
     private fun clean(s: String) = s.trim().replace(spaces, " ")
 
-    // Maiuscola dopo spazio, apostrofo o trattino: "d'angelo-bianchi" -> "D'Angelo-Bianchi"
+    // Uppercase after space, apostrophe or hyphen: "d'angelo-bianchi" -> "D'Angelo-Bianchi"
     private fun capitalizeParts(word: String): String {
         val sb = StringBuilder()
         var upperNext = true
@@ -65,7 +65,7 @@ object Names {
 sealed interface LoginResult {
     data class Ok(val user: CurrentUser) : LoginResult
     data class Error(val message: String) : LoginResult
-    /** E' stato inserito il nome dell'admin: serve la password. */
+    /** The admin's name was entered: a password is required. */
     data object PasswordRequired : LoginResult
 }
 
@@ -79,7 +79,7 @@ class AuthService(
     private val adminPassword: String = props.password.ifBlank {
         val generated = Base64.getUrlEncoder().withoutPadding()
             .encodeToString(ByteArray(12).also { SecureRandom().nextBytes(it) })
-        log.warn("ADMIN_PASSWORD non impostata: password admin temporanea per questa esecuzione = {}", generated)
+        log.warn("ADMIN_PASSWORD not set: temporary admin password for this run = {}", generated)
         generated
     }
 
@@ -105,14 +105,14 @@ class AuthService(
         participants.findByNameKey(key) ?: try {
             participants.save(Participant(displayName = display, nameKey = key))
         } catch (e: DataIntegrityViolationException) {
-            // Due login simultanei con lo stesso nome
+            // Two simultaneous logins with the same name
             participants.findByNameKey(key) ?: throw e
         }
 
     fun storeInSession(session: HttpSession, user: CurrentUser) = session.setAttribute(SESSION_KEY, user)
 }
 
-/** Blocca chi non ha fatto login; le pagine /admin richiedono l'admin. */
+/** Blocks anonymous users; /admin pages require the admin. */
 @Component
 class AuthInterceptor : HandlerInterceptor {
     override fun preHandle(request: HttpServletRequest, response: HttpServletResponse, handler: Any): Boolean {

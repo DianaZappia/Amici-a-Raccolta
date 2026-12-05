@@ -25,7 +25,7 @@ class WebConfig(private val authInterceptor: AuthInterceptor) : WebMvcConfigurer
     }
 }
 
-/** Rende disponibile "currentUser" in tutti i template. */
+/** Exposes "currentUser" to every template. */
 @ControllerAdvice
 class CurrentUserAdvice {
     @ModelAttribute(CURRENT_USER_ATTR)
@@ -52,7 +52,7 @@ class LoginController(private val auth: AuthService) {
     ): String {
         when (val result = auth.login(firstName, lastName, password)) {
             is LoginResult.Ok -> {
-                // Nuova sessione dopo il login (evita session fixation)
+                // New session after login (prevents session fixation)
                 request.getSession(false)?.invalidate()
                 auth.storeInSession(request.getSession(true), result.user)
                 return "redirect:" + safeNext(next)
@@ -77,7 +77,7 @@ class LoginController(private val auth: AuthService) {
         return "redirect:/login"
     }
 
-    /** Accetta solo percorsi interni, per non poter essere usato come redirect verso altri siti. */
+    /** Accepts only internal paths, so it cannot be abused as a redirect to other sites. */
     private fun safeNext(next: String?): String =
         if (next != null && next.startsWith("/") && !next.startsWith("//") && !next.contains('\\')) next else "/"
 }
@@ -88,7 +88,7 @@ class EventPageController(private val events: EventService) {
     @GetMapping("/")
     fun home(request: HttpServletRequest, model: Model): String {
         val list = events.list(request.currentUser())
-        // Con un solo evento aperto si va diretti alla griglia: meno click per gli amici.
+        // With a single open event, go straight to the grid: fewer clicks for friends.
         val open = list.filter { it.votingOpen }
         if (open.size == 1 && list.size == 1 && !request.currentUser().admin) return "redirect:/events/${open[0].id}"
         model.addAttribute("events", list)
