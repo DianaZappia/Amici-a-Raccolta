@@ -23,6 +23,7 @@
   let savedVersion = 0;
   let saving = false, saveTimer = null, retryTimer = null;
   let detailSlotId = null;
+  let focusId = null;       // admin: person whose availabilities are highlighted in the results
 
   // ---------- server ----------
   async function api(method, url, body) {
@@ -232,6 +233,9 @@
     c.td.classList.toggle('zero', n === 0);
     c.td.classList.toggle('mine', selected.has(c.slot.id));
     c.td.classList.toggle('selected', c.slot.id === detailSlotId);
+    const focused = focusId != null && availableIn(c.slot.id).includes(focusId);
+    c.td.classList.toggle('focus-on', focusId != null && focused);
+    c.td.classList.toggle('focus-off', focusId != null && !focused);
     c.td.style.setProperty('--p', total ? n / total : 0);
     c.btn.textContent = n ? String(n) : '';
     c.btn.setAttribute('aria-label', `${c.day.label} ${c.slot.start}–${c.slot.end}: ${n} su ${total} disponibili`);
@@ -267,6 +271,7 @@
   function renderSide() {
     renderPeople();
     renderBest(people());
+    renderFocus();
     $('grid-wrap').classList.toggle('locked', mode === 'vote' && !!needsMembership() && data.votingOpen);
   }
 
@@ -314,7 +319,19 @@
   function personRow(p, prefix) {
     const li = el('li', 'person');
     if (p.id === me()) li.classList.add('me');
-    li.appendChild(el('span', 'person-name', (prefix ? prefix + ' ' : '') + p.name + (p.admin ? ' (admin)' : '')));
+    const label = (prefix ? prefix + ' ' : '') + p.name + (p.admin ? ' (admin)' : '');
+    if (data.isAdmin) {
+      // Admin: tap a name to highlight that person's cells in the results grid
+      const nameBtn = el('button', 'person-name person-btn', label);
+      nameBtn.type = 'button';
+      nameBtn.title = 'Mostra le sue disponibilità nella tabella';
+      nameBtn.setAttribute('aria-pressed', focusId === p.id);
+      if (focusId === p.id) li.classList.add('focused');
+      nameBtn.addEventListener('click', () => focusPerson(focusId === p.id ? null : p));
+      li.appendChild(nameBtn);
+    } else {
+      li.appendChild(el('span', 'person-name', label));
+    }
     const registeredOnServer = data.participants.some((x) => x.id === p.id);
     if (data.isAdmin && !p.admin && registeredOnServer) {
       const b = el('button', 'remove small-danger', 'Rimuovi');
@@ -323,6 +340,45 @@
       li.appendChild(b);
     }
     return li;
+  }
+
+  // ---------- admin: one person's availabilities ----------
+  function focusPerson(p) {
+    focusId = p ? p.id : null;
+    if (p && mode !== 'results') { mode = 'results'; render(); } // render() repaints and redraws the bar
+    else { table._grid.repaint(); renderSide(); }
+    if (p) $('grid-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderFocus() {
+    const bar = $('focus-bar');
+    const person = focusId != null && people().find((p) => p.id === focusId);
+    if (focusId != null && !person) focusId = null; // e.g. the person was removed
+    table.classList.toggle('focusing', mode === 'results' && focusId != null);
+    bar.hidden = mode !== 'results' || focusId == null;
+    if (bar.hidden) return;
+
+    const mine = allSlots().filter((x) => availableIn(x.slot.id).includes(focusId));
+    bar.innerHTML = '';
+    const head = el('div', 'focus-head');
+    head.appendChild(el('strong', null, `Disponibilità di ${person.name}: `));
+    head.appendChild(document.createTextNode(mine.length === 1 ? '1 fascia' : `${mine.length} fasce`));
+    const clear = el('button', 'button small', 'Mostra tutti');
+    clear.type = 'button';
+    clear.addEventListener('click', () => focusPerson(null));
+    head.appendChild(clear);
+    bar.appendChild(head);
+
+    if (mine.length) {
+      const details = el('details');
+      details.appendChild(el('summary', null, 'Elenco delle fasce'));
+      const ul = el('ul', 'focus-list');
+      for (const x of mine) ul.appendChild(el('li', null, `${x.day.label}, ${x.slot.start}–${x.slot.end}`));
+      details.appendChild(ul);
+      bar.appendChild(details);
+    } else {
+      bar.appendChild(el('p', 'muted', 'Non ha segnato nessuna fascia.'));
+    }
   }
 
   function membershipSelect(r) {
@@ -349,6 +405,7 @@
     const r = await api('DELETE', `/api/admin/events/${eventId}/participants/${p.id}`);
     if (!r.ok) { handleError(r); return; }
     accept(r.json);
+    if (focusId === p.id) focusId = null;
     if (detailSlotId != null && mode === 'results') showDetail(table._grid.cells.get(detailSlotId));
     table._grid.repaint();
     renderSide();

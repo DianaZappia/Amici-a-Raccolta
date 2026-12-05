@@ -59,6 +59,8 @@
         <p class="hint">Il numero indica quante persone sono disponibili. Tocca una casella per vedere chi.</p>
     </div>
 
+    <div class="card focus-bar" id="focus-bar" aria-live="polite" hidden></div>
+
     <div class="grid-wrap" id="grid-wrap">
         <table class="grid" id="grid"></table>
     </div>
@@ -68,6 +70,7 @@
     <section class="card people">
         <h2><span id="people-title">Hanno risposto</span> (<span id="people-count">0</span>)</h2>
         <p class="hint" id="costs" hidden></p>
+        <p class="hint" th:if="${currentUser.admin}">Tocca un nome per vedere nella tabella le fasce che ha segnato.</p>
         <ul id="people" class="people-list"></ul>
     </section>
 </main>

@@ -190,3 +190,14 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .venue-head h2 { margin-bottom: .3rem; }
 .map { width: 100%; height: 260px; border: 0; border-radius: 8px; margin-top: .8rem; background: #eee; }
 @media (max-width: 600px) { .map { height: 200px; } }
+
+/* --- admin: one person's availabilities --- */
+.person-btn { border: none; background: none; padding: 0; text-align: left; color: var(--primary-dark); text-decoration: underline dotted; cursor: pointer; font: inherit; white-space: normal; }
+.person.focused .person-btn { font-weight: 700; text-decoration: none; }
+.person.focused { background: #e6f0fb; margin: 0 -.5rem; padding-left: .5rem; padding-right: .5rem; border-radius: 6px; }
+.focus-bar { background: #e6f0fb; border-color: #b9d3f0; display: flex; flex-direction: column; gap: .4rem; }
+.focus-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.focus-head .button { margin-left: auto; }
+.focus-list { margin: .4rem 0 0; padding-left: 1.2rem; columns: 2 14rem; }
+.grid.results.focusing td.cell.focus-off { background-color: transparent; color: #bbb; }
+.grid.results.focusing td.cell.focus-on { background-color: #3b6fd8; color: #fff; box-shadow: inset 0 0 0 2px #1f4fae; }
