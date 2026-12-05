@@ -17,8 +17,9 @@
     <ul class="event-list">
         <li th:each="e : ${events}" class="card event-item">
             <a th:href="@{/events/{id}(id=${e.id})}" class="event-link">
-                <strong th:text="${e.title}">Titolo</strong>
+                <strong><span th:if="${e.volleyball}">🏐 </span><span th:text="${e.title}">Titolo</span></strong>
                 <span class="muted" th:text="${e.period}">periodo</span>
+                <span th:if="${e.finalLabel}" th:text="'📌 ' + ${e.finalLabel}">data fissata</span>
                 <span class="tags">
                     <span class="tag" th:classappend="${e.votingOpen} ? 'ok' : 'closed'"
                           th:text="${e.votingOpen} ? 'Aperto' : 'Chiuso'">Aperto</span>

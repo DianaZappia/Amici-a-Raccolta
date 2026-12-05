@@ -1,12 +1,13 @@
 package it.diana.amiciaraccolta.service
 
+import it.diana.amiciaraccolta.auth.AuthService
 import it.diana.amiciaraccolta.auth.CurrentUser
 import it.diana.amiciaraccolta.domain.*
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
-import org.springframework.web.server.ResponseStatusException
+import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -15,13 +16,35 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
+/** Error returned by the JSON API as {code, message}; the message is shown to the user. */
+class ApiException(val status: HttpStatus, val code: String, override val message: String) : RuntimeException(message)
+
+/** Volleyball cost fields shared by the "new event" and "edit event" forms. */
+open class PricingFields {
+    var courtHourlyCost: BigDecimal? = Pricing.DEFAULT.courtHourlyCost
+    var courtHours: BigDecimal? = Pricing.DEFAULT.courtHours
+    var maxPeople: Int? = Pricing.DEFAULT.people
+    var dailyFee: BigDecimal? = Pricing.DEFAULT.dailyFee
+    var membershipFee: BigDecimal? = Pricing.DEFAULT.membershipFee
+
+    fun pricingErrors(): List<String> = buildList {
+        val money = listOf(courtHourlyCost, dailyFee, membershipFee)
+        if (money.any { it == null || it.signum() < 0 || it > BigDecimal(10_000) }) add("Inserisci costi validi (0 o più euro).")
+        if (courtHours == null || courtHours!!.signum() <= 0 || courtHours!! > BigDecimal(24)) add("Ore di campo non valide.")
+        if (maxPeople == null || maxPeople!! !in 1..100) add("Il numero di persone deve essere tra 1 e 100.")
+    }
+
+    fun toPricing() = Pricing(courtHourlyCost!!, courtHours!!, maxPeople!!, dailyFee!!, membershipFee!!)
+}
+
 /** Data entered by the admin in the "New event" form. */
-class EventForm {
+class EventForm : PricingFields() {
+    var type: EventType = EventType.GENERIC
     var title: String = ""
     var description: String? = null
     var startDate: LocalDate? = null
     var endDate: LocalDate? = null
-    /** Length of each slot, in minutes (default 2 hours). */
+    /** Length of each slot, in minutes (default 2 hours). 0 = one slot per day covering the whole window. */
     var slotMinutes: Int = 120
     /** Minutes between slot starts: equal to the length = back-to-back slots with no overlap. */
     var stepMinutes: Int = 120
@@ -32,25 +55,36 @@ class EventForm {
     var weekdays: MutableList<Int> = (1..7).toMutableList()
 }
 
+/** Data of the admin "Edit event" form. */
+class EventSettingsForm : PricingFields() {
+    var title: String = ""
+    var description: String? = null
+    var votingOpen: Boolean = false
+    var finalDate: LocalDate? = null
+    var finalStart: LocalTime? = null
+    var finalEnd: LocalTime? = null
+}
+
 data class GeneratedSlot(val date: LocalDate, val start: LocalTime, val end: LocalTime)
 
 object SlotGenerator {
     const val MAX_DAYS = 120
 
     fun validate(f: EventForm): List<String> = buildList {
-        if (f.title.isBlank()) add("Il titolo e' obbligatorio.")
+        if (f.title.isBlank()) add("Il titolo è obbligatorio.")
         if (f.title.length > 120) add("Titolo troppo lungo (max 120 caratteri).")
         if ((f.description?.length ?: 0) > 2000) add("Descrizione troppo lunga (max 2000 caratteri).")
         val s = f.startDate
         val e = f.endDate
         if (s == null || e == null) add("Scegli la data di inizio e di fine.")
-        else if (e.isBefore(s)) add("La data di fine e' prima di quella di inizio.")
+        else if (e.isBefore(s)) add("La data di fine è prima di quella di inizio.")
         else if (ChronoUnit.DAYS.between(s, e) >= MAX_DAYS) add("Massimo $MAX_DAYS giorni.")
-        if (f.slotMinutes !in 15..720) add("Durata dello slot non valida.")
-        if (f.stepMinutes !in 15..720) add("Intervallo tra gli slot non valido.")
+        if (f.slotMinutes != 0 && f.slotMinutes !in 15..720) add("Durata dello slot non valida.")
+        if (f.slotMinutes != 0 && f.stepMinutes !in 15..720) add("Intervallo tra gli slot non valido.")
         if (f.dayStart == null || f.dayEnd == null) add("Scegli l'orario di inizio e di fine giornata.")
         if (f.weekdays.none { it in 1..7 }) add("Seleziona almeno un giorno della settimana.")
-        if (isEmpty() && generate(f).isEmpty()) add("Con queste impostazioni non c'e' nessuno slot: controlla orari e durata.")
+        if (f.type == EventType.VOLLEYBALL) addAll(f.pricingErrors())
+        if (isEmpty() && generate(f).isEmpty()) add("Con queste impostazioni non c'è nessuno slot: controlla orari e durata.")
     }
 
     fun generate(f: EventForm): List<GeneratedSlot> {
@@ -60,6 +94,10 @@ object SlotGenerator {
         val dayEnd = f.dayEnd ?: return emptyList()
         val startMin = dayStart.toSecondOfDay() / 60
         val endMin = if (dayEnd == LocalTime.MIDNIGHT) 24 * 60 else dayEnd.toSecondOfDay() / 60
+        val wholeDay = f.slotMinutes == 0
+        val length = if (wholeDay) endMin - startMin else f.slotMinutes
+        val step = if (wholeDay) length else f.stepMinutes
+        if (length <= 0 || step <= 0) return emptyList()
         val days = f.weekdays.toSet()
 
         val result = mutableListOf<GeneratedSlot>()
@@ -67,9 +105,9 @@ object SlotGenerator {
         while (!d.isAfter(endDate)) {
             if (d.dayOfWeek.value in days) {
                 var m = startMin
-                while (m + f.slotMinutes <= endMin) {
-                    result += GeneratedSlot(d, minutesToTime(m), minutesToTime(m + f.slotMinutes))
-                    m += f.stepMinutes
+                while (m + length <= endMin) {
+                    result += GeneratedSlot(d, minutesToTime(m), minutesToTime(m + length))
+                    m += step
                 }
             }
             d = d.plusDays(1)
@@ -83,12 +121,38 @@ object SlotGenerator {
 // --- DTOs returned to the pages (JSON) -------------------------------------
 data class SlotView(val id: Long, val start: String, val end: String, val active: Boolean)
 data class DayView(val date: String, val label: String, val weekend: Boolean, val slots: List<SlotView>)
-data class PersonView(val id: Long, val name: String)
+data class PersonView(val id: Long, val name: String, val admin: Boolean = false)
+data class RosterEntry(
+    val id: Long,
+    val name: String,
+    val admin: Boolean,
+    val membership: Membership?,
+    val fee: BigDecimal,
+    /** false = on the waiting list (beyond the number of players). */
+    val confirmed: Boolean,
+)
+data class VolleyballView(
+    val courtHourlyCost: BigDecimal,
+    val courtHours: BigDecimal,
+    val people: Int,
+    val dailyFee: BigDecimal,
+    val membershipFee: BigDecimal,
+    val courtTotal: BigDecimal,
+    val share: BigDecimal,
+    /** Sign-ups in order of arrival. */
+    val roster: List<RosterEntry>,
+    val myMembership: Membership?,
+    /** Pre-selected choice, from what the person declared in previous events. */
+    val suggestedMembership: Membership?,
+)
 data class EventView(
     val id: Long,
+    val type: EventType,
     val title: String,
     val description: String?,
     val votingOpen: Boolean,
+    val finalLabel: String?,
+    val isAdmin: Boolean,
     val times: List<String>,
     val days: List<DayView>,
     val participants: List<PersonView>,
@@ -96,16 +160,26 @@ data class EventView(
     val availability: Map<Long, List<Long>>,
     val me: PersonView,
     val mySlotIds: List<Long>,
+    val volleyball: VolleyballView?,
 )
 
 data class EventSummary(
-    val id: Long, val title: String, val period: String,
+    val id: Long, val title: String, val period: String, val volleyball: Boolean, val finalLabel: String?,
     val votingOpen: Boolean, val responses: Int, val answeredByMe: Boolean,
 )
 
 private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 private val DAY_LABEL = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ITALIAN)
+private val FINAL_DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ITALIAN)
 private val PERIOD = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ITALIAN)
+
+fun finalLabel(e: Event): String? {
+    val date = e.finalDate ?: return null
+    val day = date.format(FINAL_DAY)
+    val start = e.finalStart ?: return "$day (orario da definire)"
+    val end = e.finalEnd?.let { "–" + it.format(TIME) } ?: ""
+    return "$day, ${start.format(TIME)}$end"
+}
 
 @Service
 class EventService(
@@ -114,6 +188,7 @@ class EventService(
     private val participants: ParticipantRepository,
     private val availabilities: AvailabilityRepository,
     private val responses: EventResponseRepository,
+    private val auth: AuthService,
 ) {
     @Transactional(readOnly = true)
     fun list(user: CurrentUser): List<EventSummary> =
@@ -122,6 +197,7 @@ class EventService(
             EventSummary(
                 e.id!!, e.title,
                 "${e.startDate.format(PERIOD)} – ${e.endDate.format(PERIOD)}",
+                e.type == EventType.VOLLEYBALL, finalLabel(e),
                 e.votingOpen, resp.size, resp.any { it.participant.id == user.participantId },
             )
         }
@@ -137,6 +213,8 @@ class EventService(
             endDate = form.endDate!!,
             slotMinutes = form.slotMinutes,
         )
+        event.type = form.type
+        if (form.type == EventType.VOLLEYBALL) event.applyPricing(form.toPricing())
         SlotGenerator.generate(form).forEach {
             event.slots += Slot(event = event, slotDate = it.date, startTime = it.start, endTime = it.end)
         }
@@ -155,14 +233,17 @@ class EventService(
             .filter { it.first in activeIds }
         val bySlot = availability.groupBy({ it.first }, { it.second })
 
-        val people = responses.findByEventWithParticipant(eventId)
-            .map { PersonView(it.participant.id!!, it.participant.displayName) }
+        val eventResponses = responses.findByEventWithParticipant(eventId)
+        val people = eventResponses.map { PersonView(it.participant.id!!, it.participant.displayName, auth.isAdmin(it.participant)) }
 
         return EventView(
             id = eventId,
+            type = event.type,
             title = event.title,
             description = event.description,
             votingOpen = event.votingOpen,
+            finalLabel = finalLabel(event),
+            isAdmin = user.admin,
             times = visible.map { it.startTime }.distinct().sorted().map { it.format(TIME) },
             days = visible.groupBy { it.slotDate }.map { (date, daySlots) ->
                 DayView(
@@ -174,18 +255,45 @@ class EventService(
             },
             participants = people,
             availability = bySlot,
-            me = PersonView(user.participantId, user.name),
+            me = PersonView(user.participantId, user.name, user.admin),
             mySlotIds = availability.filter { it.second == user.participantId }.map { it.first },
+            volleyball = event.pricing()?.let { volleyballView(it, eventResponses, user) },
         )
     }
 
-    /** Replaces all of the user's availabilities for the event with the given ones. */
+    private fun volleyballView(p: Pricing, eventResponses: List<EventResponse>, user: CurrentUser): VolleyballView {
+        val ordered = eventResponses.sortedBy { it.id }
+        val roster = ordered.mapIndexed { i, r ->
+            RosterEntry(
+                r.participant.id!!, r.participant.displayName, auth.isAdmin(r.participant),
+                r.membership, p.fee(r.membership), confirmed = i < p.people,
+            )
+        }
+        val mine = ordered.find { it.participant.id == user.participantId }
+        val suggested = participants.findByIdOrNull(user.participantId)?.member?.let {
+            if (it) Membership.MEMBER else null
+        }
+        return VolleyballView(
+            p.courtHourlyCost, p.courtHours, p.people, p.dailyFee, p.membershipFee, p.courtTotal, p.share,
+            roster, mine?.membership, suggested,
+        )
+    }
+
+    /**
+     * Replaces all of the user's availabilities for the event with the given ones.
+     * [registered] = the page believed the user had already answered: if the answer is gone,
+     * the admin removed them, and they are told so instead of being silently re-added.
+     */
     @Transactional
-    fun saveAvailability(eventId: Long, user: CurrentUser, slotIds: Collection<Long>) {
+    fun saveAvailability(eventId: Long, user: CurrentUser, slotIds: Collection<Long>, registered: Boolean = false) {
         val event = find(eventId)
-        if (!event.votingOpen) throw ResponseStatusException(HttpStatus.CONFLICT, "Le votazioni sono chiuse.")
-        val participant = participants.findByIdOrNull(user.participantId)
-            ?: throw ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        checkOpen(event)
+        val participant = participant(user)
+        val response = responses.findByEventIdAndParticipantId(eventId, participant.id!!)
+        if (response == null && registered) throw removed()
+        if (event.type == EventType.VOLLEYBALL && response?.membership == null) {
+            throw ApiException(HttpStatus.CONFLICT, "MEMBERSHIP_REQUIRED", "Prima dichiara se sei tesserato/a.")
+        }
 
         val valid = slots.findByEventIdOrderBySlotDateAscStartTimeAsc(eventId)
             .filter { it.active && it.id in slotIds }
@@ -194,10 +302,30 @@ class EventService(
         availabilities.flush()
         availabilities.saveAll(valid.map { Availability(participant = participant, slot = it) })
 
+        val r = response ?: EventResponse(event = event, participant = participant)
+        r.updatedAt = Instant.now()
+        responses.save(r)
+    }
+
+    /** Volleyball: the user declares their membership; this also signs them up for the event. */
+    @Transactional
+    fun setMembership(eventId: Long, user: CurrentUser, membership: Membership, registered: Boolean = false) {
+        val event = find(eventId)
+        checkOpen(event)
+        requireVolleyball(event)
+        val participant = participant(user)
         val response = responses.findByEventIdAndParticipantId(eventId, participant.id!!)
-            ?: EventResponse(event = event, participant = participant)
-        response.updatedAt = Instant.now()
-        responses.save(response)
+        if (response == null && registered) throw removed()
+        val r = response ?: EventResponse(event = event, participant = participant)
+        applyMembership(r, participant, membership)
+        responses.save(r)
+    }
+
+    private fun applyMembership(r: EventResponse, p: Participant, m: Membership) {
+        r.membership = m
+        r.updatedAt = Instant.now()
+        // Whoever joins on that day is a member from now on, for the next events too.
+        p.member = m != Membership.DAILY
     }
 
     // --- Admin operations ---------------------------------------------------
@@ -205,31 +333,98 @@ class EventService(
     @Transactional(readOnly = true)
     fun get(eventId: Long): Event = find(eventId)
 
-    @Transactional
-    fun update(eventId: Long, title: String, description: String?, votingOpen: Boolean) {
-        val e = find(eventId)
-        require(title.isNotBlank() && title.length <= 120) { "Titolo non valido." }
-        require((description?.length ?: 0) <= 2000) { "Descrizione troppo lunga." }
-        e.title = title.trim()
-        e.description = description?.trim()?.ifBlank { null }
-        e.votingOpen = votingOpen
+    fun settingsErrors(event: Event, f: EventSettingsForm): List<String> = buildList {
+        if (f.title.isBlank() || f.title.length > 120) add("Titolo non valido.")
+        if ((f.description?.length ?: 0) > 2000) add("Descrizione troppo lunga.")
+        if (f.finalDate == null && (f.finalStart != null || f.finalEnd != null)) add("Per fissare l'orario scegli anche il giorno.")
+        if (f.finalStart == null && f.finalEnd != null) add("Indica anche l'ora di inizio.")
+        if (event.type == EventType.VOLLEYBALL) addAll(f.pricingErrors())
     }
 
     @Transactional
-    fun setSlotActive(eventId: Long, slotId: Long, active: Boolean) {
+    fun update(eventId: Long, actor: CurrentUser, f: EventSettingsForm) {
+        requireAdmin(actor)
+        val e = find(eventId)
+        val errors = settingsErrors(e, f)
+        require(errors.isEmpty()) { errors.joinToString(" ") }
+        e.title = f.title.trim()
+        e.description = f.description?.trim()?.ifBlank { null }
+        e.votingOpen = f.votingOpen
+        e.finalDate = f.finalDate
+        e.finalStart = f.finalDate?.let { f.finalStart }
+        e.finalEnd = e.finalStart?.let { f.finalEnd }
+        if (e.type == EventType.VOLLEYBALL) e.applyPricing(f.toPricing())
+    }
+
+    @Transactional
+    fun setSlotActive(eventId: Long, actor: CurrentUser, slotId: Long, active: Boolean) {
+        requireAdmin(actor)
         val slot = slots.findByIdOrNull(slotId)
-        if (slot == null || slot.event.id != eventId) throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        if (slot == null || slot.event.id != eventId) throw ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Fascia non trovata.")
         slot.active = active
     }
 
+    /** Removes a person from this event only (answer + availabilities). They can join again later. */
     @Transactional
-    fun delete(eventId: Long) {
+    fun removeParticipant(eventId: Long, actor: CurrentUser, participantId: Long) {
+        requireAdmin(actor)
+        find(eventId)
+        val participant = participants.findByIdOrNull(participantId)
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Persona non trovata.")
+        if (auth.isAdmin(participant)) {
+            throw ApiException(HttpStatus.CONFLICT, "ADMIN_NOT_REMOVABLE", "Non puoi rimuovere l'admin.")
+        }
+        val response = responses.findByEventIdAndParticipantId(eventId, participantId)
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "NOT_PARTICIPANT", "Questa persona non partecipa all'evento.")
+        availabilities.deleteByParticipantAndEvent(participantId, eventId)
+        responses.delete(response)
+    }
+
+    /** Admin correction of what a person declared about the membership. */
+    @Transactional
+    fun setMembershipAsAdmin(eventId: Long, actor: CurrentUser, participantId: Long, membership: Membership) {
+        requireAdmin(actor)
+        requireVolleyball(find(eventId))
+        val response = responses.findByEventIdAndParticipantId(eventId, participantId)
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "NOT_PARTICIPANT", "Questa persona non partecipa all'evento.")
+        applyMembership(response, response.participant, membership)
+    }
+
+    @Transactional
+    fun delete(eventId: Long, actor: CurrentUser) {
+        requireAdmin(actor)
         val e = find(eventId)
         availabilities.deleteByEvent(eventId)
         responses.deleteByEvent(eventId)
         events.delete(e)
     }
 
+    // --- helpers -----------------------------------------------------------
+
     private fun find(eventId: Long): Event =
-        events.findByIdOrNull(eventId) ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Evento non trovato")
+        events.findByIdOrNull(eventId) ?: throw ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Evento non trovato.")
+
+    private fun participant(user: CurrentUser): Participant =
+        participants.findByIdOrNull(user.participantId)
+            ?: throw ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Sessione non valida: rientra.")
+
+    /** Second check besides the URL interceptor, so admin operations are safe wherever they are called from. */
+    private fun requireAdmin(actor: CurrentUser) {
+        if (!actor.admin) throw ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Operazione riservata all'admin.")
+    }
+
+    private fun requireVolleyball(event: Event) {
+        if (event.type != EventType.VOLLEYBALL) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "NOT_VOLLEYBALL", "Questo evento non è di pallavolo.")
+        }
+    }
+
+    private fun checkOpen(event: Event) {
+        if (!event.votingOpen) throw ApiException(HttpStatus.CONFLICT, "VOTING_CLOSED", "Le votazioni sono chiuse.")
+    }
+
+    private fun removed() = ApiException(
+        HttpStatus.CONFLICT, "REMOVED",
+        "L'admin ti ha rimosso da questo evento. Se vuoi, puoi partecipare di nuovo.",
+    )
 }

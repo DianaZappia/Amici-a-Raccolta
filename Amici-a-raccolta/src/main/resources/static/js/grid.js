@@ -64,16 +64,19 @@ window.Grid = (() => {
 
     const headRow = table.createTHead().insertRow();
     headRow.appendChild(el('th', 'corner'));
+    // A single column (one slot per day): show the whole time window as header.
+    const first = data.days[0] && data.days[0].slots[0];
+    const colLabel = (t) => (data.times.length === 1 && first ? `${first.start}–${first.end}` : t);
     for (const t of data.times) {
       const th = el('th', 'col-head');
       th.scope = 'col';
       if (opts.onCol) {
-        const b = el('button', 'head-btn', t);
+        const b = el('button', 'head-btn', colLabel(t));
         b.type = 'button';
         b.dataset.col = t;
         b.title = 'Seleziona/deseleziona tutta la colonna';
         th.appendChild(b);
-      } else th.textContent = t;
+      } else th.textContent = colLabel(t);
       headRow.appendChild(th);
     }
 

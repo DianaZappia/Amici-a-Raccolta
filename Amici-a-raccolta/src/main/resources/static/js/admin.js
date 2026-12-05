@@ -12,6 +12,22 @@
     setTimeout(() => { e.target.textContent = 'Copia'; }, 2000);
   });
 
+  // Volleyball: when the final time is set, court hours follow it (the admin can still change them).
+  const settings = document.getElementById('settings-form');
+  const hours = settings.elements.courtHours;
+  if (hours) {
+    const syncHours = () => {
+      const s = settings.elements.finalStart.value, e = settings.elements.finalEnd.value;
+      if (!s || !e) return;
+      const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+      let diff = toMin(e) - toMin(s);
+      if (diff <= 0) diff += 24 * 60;
+      hours.value = Math.round((diff / 60) * 100) / 100;
+    };
+    settings.elements.finalStart.addEventListener('change', syncHours);
+    settings.elements.finalEnd.addEventListener('change', syncHours);
+  }
+
   let pending = 0;
   async function setActive(cells, active) {
     const todo = cells.filter((c) => c.slot.active !== active);

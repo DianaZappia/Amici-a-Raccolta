@@ -1,13 +1,15 @@
 package it.diana.amiciaraccolta.web
 
 import it.diana.amiciaraccolta.auth.*
-import it.diana.amiciaraccolta.service.EventForm
-import it.diana.amiciaraccolta.service.EventService
-import it.diana.amiciaraccolta.service.EventView
-import it.diana.amiciaraccolta.service.SlotGenerator
+import it.diana.amiciaraccolta.domain.Event
+import it.diana.amiciaraccolta.domain.Membership
+import it.diana.amiciaraccolta.domain.Pricing
+import it.diana.amiciaraccolta.service.*
 import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import jakarta.servlet.http.HttpSession
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.ResponseEntity
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.web.bind.annotation.*
@@ -106,7 +108,9 @@ class EventPageController(private val events: EventService) {
 @RequestMapping("/api/events/{id}")
 class EventApiController(private val events: EventService) {
 
-    data class AvailabilityRequest(val slotIds: List<Long> = emptyList())
+    /** [registered]: the page thought the user had already answered (used to detect a removal). */
+    data class AvailabilityRequest(val slotIds: List<Long> = emptyList(), val registered: Boolean = false)
+    data class MembershipRequest(val membership: Membership, val registered: Boolean = false)
 
     @GetMapping
     fun view(@PathVariable id: Long, request: HttpServletRequest): EventView =
@@ -115,7 +119,14 @@ class EventApiController(private val events: EventService) {
     @PutMapping("/availability")
     fun save(@PathVariable id: Long, @RequestBody body: AvailabilityRequest, request: HttpServletRequest): EventView {
         val user = request.currentUser()
-        events.saveAvailability(id, user, body.slotIds.toSet())
+        events.saveAvailability(id, user, body.slotIds.toSet(), body.registered)
+        return events.view(id, user)
+    }
+
+    @PutMapping("/membership")
+    fun membership(@PathVariable id: Long, @RequestBody body: MembershipRequest, request: HttpServletRequest): EventView {
+        val user = request.currentUser()
+        events.setMembership(id, user, body.membership, body.registered)
         return events.view(id, user)
     }
 }
@@ -145,7 +156,9 @@ class AdminController(private val events: EventService) {
 
     @GetMapping("/{id}")
     fun manage(@PathVariable id: Long, model: Model, request: HttpServletRequest): String {
-        model.addAttribute("event", events.get(id))
+        val event = events.get(id)
+        model.addAttribute("event", event)
+        if (!model.containsAttribute("form")) model.addAttribute("form", settingsForm(event))
         model.addAttribute("shareUrl", request.requestURL.toString().replace(Regex("/admin/events/$id$"), "/events/$id"))
         return "admin/manage"
     }
@@ -153,24 +166,42 @@ class AdminController(private val events: EventService) {
     @PostMapping("/{id}")
     fun update(
         @PathVariable id: Long,
-        @RequestParam title: String,
-        @RequestParam(required = false) description: String?,
-        @RequestParam(defaultValue = "false") votingOpen: Boolean,
+        @ModelAttribute("form") form: EventSettingsForm,
+        request: HttpServletRequest,
+        model: Model,
         redirect: RedirectAttributes,
     ): String {
-        try {
-            events.update(id, title, description, votingOpen)
-            redirect.addFlashAttribute("message", "Modifiche salvate.")
-        } catch (e: IllegalArgumentException) {
-            redirect.addFlashAttribute("error", e.message)
+        val event = events.get(id)
+        val errors = events.settingsErrors(event, form)
+        if (errors.isNotEmpty()) {
+            model.addAttribute("errors", errors)
+            return manage(id, model, request)
         }
+        events.update(id, request.currentUser(), form)
+        redirect.addFlashAttribute("message", "Modifiche salvate.")
         return "redirect:/admin/events/$id"
     }
 
     @PostMapping("/{id}/delete")
-    fun delete(@PathVariable id: Long): String {
-        events.delete(id)
+    fun delete(@PathVariable id: Long, request: HttpServletRequest): String {
+        events.delete(id, request.currentUser())
         return "redirect:/"
+    }
+
+    private fun settingsForm(e: Event) = EventSettingsForm().apply {
+        title = e.title
+        description = e.description
+        votingOpen = e.votingOpen
+        finalDate = e.finalDate
+        finalStart = e.finalStart
+        finalEnd = e.finalEnd
+        (e.pricing() ?: Pricing.DEFAULT).let {
+            courtHourlyCost = it.courtHourlyCost
+            courtHours = it.courtHours
+            maxPeople = it.people
+            dailyFee = it.dailyFee
+            membershipFee = it.membershipFee
+        }
     }
 }
 
@@ -179,12 +210,44 @@ class AdminController(private val events: EventService) {
 class AdminApiController(private val events: EventService) {
 
     data class ActiveRequest(val active: Boolean)
+    data class MembershipRequest(val membership: Membership)
 
     @GetMapping
     fun view(@PathVariable id: Long, request: HttpServletRequest): EventView =
         events.view(id, request.currentUser(), includeInactive = true)
 
     @PutMapping("/slots/{slotId}")
-    fun setActive(@PathVariable id: Long, @PathVariable slotId: Long, @RequestBody body: ActiveRequest) =
-        events.setSlotActive(id, slotId, body.active)
+    fun setActive(@PathVariable id: Long, @PathVariable slotId: Long, @RequestBody body: ActiveRequest, request: HttpServletRequest) =
+        events.setSlotActive(id, request.currentUser(), slotId, body.active)
+
+    /** Removes the person from this event; returns the updated event as seen by the admin. */
+    @DeleteMapping("/participants/{participantId}")
+    fun remove(@PathVariable id: Long, @PathVariable participantId: Long, request: HttpServletRequest): EventView {
+        val admin = request.currentUser()
+        events.removeParticipant(id, admin, participantId)
+        return events.view(id, admin)
+    }
+
+    @PutMapping("/participants/{participantId}/membership")
+    fun membership(
+        @PathVariable id: Long, @PathVariable participantId: Long,
+        @RequestBody body: MembershipRequest, request: HttpServletRequest,
+    ): EventView {
+        val admin = request.currentUser()
+        events.setMembershipAsAdmin(id, admin, participantId, body.membership)
+        return events.view(id, admin)
+    }
+}
+
+/** ApiException -> JSON {code, message} for the API, plain HTTP error for pages. */
+@ControllerAdvice
+class ApiExceptionHandler {
+    @ExceptionHandler(ApiException::class)
+    fun handle(e: ApiException, request: HttpServletRequest, response: HttpServletResponse): ResponseEntity<Map<String, String>>? {
+        if (request.requestURI.removePrefix(request.contextPath).startsWith("/api/")) {
+            return ResponseEntity.status(e.status).body(mapOf("code" to e.code, "message" to e.message))
+        }
+        response.sendError(e.status.value(), e.message)
+        return null
+    }
 }
