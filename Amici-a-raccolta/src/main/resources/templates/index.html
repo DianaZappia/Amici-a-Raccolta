@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Eventi')}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="container">
+    <div class="page-title">
+        <h1>Eventi</h1>
+        <a th:if="${currentUser.admin}" th:href="@{/admin/events/new}" class="button primary">+ Nuovo evento</a>
+    </div>
+
+    <p class="muted" th:if="${#lists.isEmpty(events)}">
+        <span th:if="${currentUser.admin}">Non ci sono ancora eventi: creane uno!</span>
+        <span th:unless="${currentUser.admin}">Non ci sono ancora eventi. Torna più tardi!</span>
+    </p>
+
+    <ul class="event-list">
+        <li th:each="e : ${events}" class="card event-item">
+            <a th:href="@{/events/{id}(id=${e.id})}" class="event-link">
+                <strong th:text="${e.title}">Titolo</strong>
+                <span class="muted" th:text="${e.period}">periodo</span>
+                <span class="tags">
+                    <span class="tag" th:classappend="${e.votingOpen} ? 'ok' : 'closed'"
+                          th:text="${e.votingOpen} ? 'Aperto' : 'Chiuso'">Aperto</span>
+                    <span class="tag" th:text="${e.responses} + (${e.responses == 1} ? ' risposta' : ' risposte')">0 risposte</span>
+                    <span class="tag ok" th:if="${e.answeredByMe}">✓ hai risposto</span>
+                    <span class="tag todo" th:if="${!e.answeredByMe and e.votingOpen}">da compilare</span>
+                </span>
+            </a>
+            <a th:if="${currentUser.admin}" th:href="@{/admin/events/{id}(id=${e.id})}" class="button small">Gestisci</a>
+        </li>
+    </ul>
+</main>
+</body>
+</html>

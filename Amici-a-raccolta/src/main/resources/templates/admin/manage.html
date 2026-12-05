@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Gestisci: ' + ${event.title})}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="container" id="admin-app" th:data-event-id="${event.id}">
+    <div class="page-title">
+        <h1 th:text="'Gestisci: ' + ${event.title}">Gestisci</h1>
+        <a th:href="@{/events/{id}(id=${event.id})}" class="button primary">Vai all'evento →</a>
+    </div>
+
+    <div class="alert ok" th:if="${message}" th:text="${message}"></div>
+    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+
+    <section class="card">
+        <h2>Link da mandare agli amici</h2>
+        <div class="share">
+            <input id="share-url" th:value="${shareUrl}" readonly>
+            <button type="button" class="button" id="copy-btn">Copia</button>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2>Dettagli</h2>
+        <form th:action="@{/admin/events/{id}(id=${event.id})}" method="post" class="stack">
+            <label>Titolo <input name="title" th:value="${event.title}" required maxlength="120"></label>
+            <label>Descrizione
+                <textarea name="description" rows="3" maxlength="2000" th:text="${event.description}"></textarea>
+            </label>
+            <label class="inline">
+                <input type="checkbox" name="votingOpen" value="true" th:checked="${event.votingOpen}">
+                Votazioni aperte (togli la spunta per chiuderle)
+            </label>
+            <button type="submit" class="primary">Salva</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <h2>Fasce orarie</h2>
+        <p class="hint">Tocca una casella per disattivarla (es. un giorno in cui tu non puoi) o riattivarla.
+            Le fasce disattivate non si vedono e non contano nei risultati, ma i voti già dati restano salvati.</p>
+        <span class="save-status" id="save-status" aria-live="polite"></span>
+        <div class="grid-wrap">
+            <table class="grid admin" id="grid"></table>
+        </div>
+    </section>
+
+    <section class="card danger-zone">
+        <h2>Elimina evento</h2>
+        <form th:action="@{/admin/events/{id}/delete(id=${event.id})}" method="post"
+              onsubmit="return confirm('Eliminare definitivamente l\'evento e tutte le risposte?')">
+            <button type="submit" class="danger">Elimina evento</button>
+        </form>
+    </section>
+</main>
+<script th:src="@{/js/grid.js}"></script>
+<script th:src="@{/js/admin.js}"></script>
+</body>
+</html>

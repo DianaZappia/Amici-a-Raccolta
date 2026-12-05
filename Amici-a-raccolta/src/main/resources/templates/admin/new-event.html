@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Nuovo evento')}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="container narrow">
+    <h1>Nuovo evento</h1>
+
+    <div class="alert error" th:if="${errors}">
+        <p th:each="e : ${errors}" th:text="${e}"></p>
+    </div>
+
+    <form th:action="@{/admin/events}" th:object="${form}" method="post" class="stack" id="event-form">
+        <label>Titolo
+            <input th:field="*{title}" required maxlength="120" placeholder="Es. Cena di Natale">
+        </label>
+        <label>Descrizione <span class="muted">(facoltativa)</span>
+            <textarea th:field="*{description}" rows="3" maxlength="2000"
+                      placeholder="Dove, cosa si fa, cosa portare..."></textarea>
+        </label>
+
+        <fieldset>
+            <legend>Periodo</legend>
+            <div class="row">
+                <label>Dal <input type="date" th:field="*{startDate}" required></label>
+                <label>Al <input type="date" th:field="*{endDate}" required></label>
+            </div>
+            <div class="weekdays">
+                <span class="muted">Giorni inclusi:</span>
+                <label class="chip" th:each="d : ${ {1,2,3,4,5,6,7} }">
+                    <input type="checkbox" th:field="*{weekdays}" th:value="${d}">
+                    <span th:text="${ {'lun','mar','mer','gio','ven','sab','dom'}[d - 1] }">lun</span>
+                </label>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Fasce orarie</legend>
+            <div class="row">
+                <label>Prima fascia alle <input type="time" th:field="*{dayStart}" step="900" required></label>
+                <label>Ultima fascia finisce alle <input type="time" th:field="*{dayEnd}" step="900" required>
+                    <small class="muted">00:00 = mezzanotte</small></label>
+            </div>
+            <div class="row">
+                <label>Durata di ogni fascia
+                    <select th:field="*{slotMinutes}">
+                        <option value="60">1 ora</option>
+                        <option value="90">1 ora e mezza</option>
+                        <option value="120">2 ore</option>
+                        <option value="180">3 ore</option>
+                        <option value="240">4 ore</option>
+                    </select>
+                </label>
+                <label>Una nuova fascia ogni
+                    <select th:field="*{stepMinutes}">
+                        <option value="30">30 minuti</option>
+                        <option value="60">1 ora</option>
+                        <option value="90">1 ora e mezza</option>
+                        <option value="120">2 ore</option>
+                        <option value="180">3 ore</option>
+                        <option value="240">4 ore</option>
+                    </select>
+                    <small class="muted">uguale alla durata = fasce una dopo l'altra, senza sovrapposizioni</small>
+                </label>
+            </div>
+        </fieldset>
+
+        <div class="card preview">
+            <strong>Anteprima:</strong> <span id="preview">…</span>
+        </div>
+
+        <button type="submit" class="primary big">Crea evento</button>
+    </form>
+</main>
+<script th:src="@{/js/new-event.js}"></script>
+</body>
+</html>
