@@ -9,6 +9,26 @@ A web app to find a time slot when all your friends are free.
   (or a whole day / a whole column) and changes are saved automatically.
 - **Results**: heat map with the number of available people per slot, who is in and who is missing,
   and the 5 best options at the top (★ = everyone is available).
+- **Final date**: once decided, the admin sets the day (and optionally the time), shown at the top for everyone.
+  Polls can also ask for the day only ("one slot per day").
+- **Participant removal**: on the event page the admin can remove a person from that event (with
+  confirmation); their availabilities are deleted too. The admin cannot be removed. A removed person who
+  still has the page open is told so on their next save, and can join again by voting again.
+
+### Volleyball events
+
+When creating an event the admin can choose "Pallavolo". Before voting, each person declares their membership:
+
+| Choice | Pays |
+|---|---|
+| Member (*tesserato/a*) | court share |
+| Not a member, daily membership | court share + daily fee (default 3 €) |
+| Not a member, joins that day | court share + membership fee (default 15 €); from then on counts as a member |
+
+Court share = hourly cost (default 50 €) × hours (default 2) ÷ number of people (default 12).
+The number of people is also the maximum number of players: later sign-ups go on a waiting list.
+All values can be changed by the admin per event (e.g. beach volley with 8 people); setting the final
+time updates the court hours automatically. The admin can also correct a person's membership choice.
 
 The user interface is in Italian.
 

@@ -11,6 +11,11 @@
     </div>
 
     <form th:action="@{/admin/events}" th:object="${form}" method="post" class="stack" id="event-form">
+        <fieldset class="type-choice">
+            <legend>Tipo di evento</legend>
+            <label class="chip big-chip"><input type="radio" th:field="*{type}" value="GENERIC"> 📅 Uscita / incontro</label>
+            <label class="chip big-chip"><input type="radio" th:field="*{type}" value="VOLLEYBALL"> 🏐 Pallavolo</label>
+        </fieldset>
         <label>Titolo
             <input th:field="*{title}" required maxlength="120" placeholder="Es. Cena di Natale">
         </label>
@@ -44,6 +49,7 @@
             <div class="row">
                 <label>Durata di ogni fascia
                     <select th:field="*{slotMinutes}">
+                        <option value="0">Tutta la fascia (si sceglie solo il giorno)</option>
                         <option value="60">1 ora</option>
                         <option value="90">1 ora e mezza</option>
                         <option value="120">2 ore</option>
@@ -51,7 +57,7 @@
                         <option value="240">4 ore</option>
                     </select>
                 </label>
-                <label>Una nuova fascia ogni
+                <label id="step-field">Una nuova fascia ogni
                     <select th:field="*{stepMinutes}">
                         <option value="30">30 minuti</option>
                         <option value="60">1 ora</option>
@@ -62,6 +68,20 @@
                     </select>
                     <small class="muted">uguale alla durata = fasce una dopo l'altra, senza sovrapposizioni</small>
                 </label>
+            </div>
+        </fieldset>
+
+        <fieldset id="volleyball-fields">
+            <legend>🏐 Costi pallavolo</legend>
+            <div class="row">
+                <label>Costo campo all'ora (€) <input type="number" th:field="*{courtHourlyCost}" min="0" step="0.01"></label>
+                <label>Ore di campo <input type="number" th:field="*{courtHours}" min="0.5" step="0.5"></label>
+                <label>Numero di persone <input type="number" th:field="*{maxPeople}" min="1" max="100">
+                    <small class="muted">massimo iscritti; il costo del campo si divide per questo numero</small></label>
+            </div>
+            <div class="row">
+                <label>Quota giornaliera non tesserati (€) <input type="number" th:field="*{dailyFee}" min="0" step="0.01"></label>
+                <label>Costo tessera (€) <input type="number" th:field="*{membershipFee}" min="0" step="0.01"></label>
             </div>
         </fieldset>
 

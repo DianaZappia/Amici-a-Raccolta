@@ -85,6 +85,8 @@ class AuthService(
 
     fun isAdminName(first: String, last: String) = Names.key(first, last) == adminKey
 
+    fun isAdmin(participant: Participant) = participant.nameKey == adminKey
+
     fun login(first: String, last: String, password: String?): LoginResult {
         if (first.isBlank() || last.isBlank()) return LoginResult.Error("Inserisci nome e cognome.")
         if (first.length > 60 || last.length > 60) return LoginResult.Error("Nome o cognome troppo lunghi.")

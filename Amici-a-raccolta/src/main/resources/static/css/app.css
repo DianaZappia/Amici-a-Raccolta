@@ -148,3 +148,39 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
   .head-btn { padding: .45rem .3rem; font-size: .8rem; }
   .toolbar { flex-direction: column; gap: .3rem; }
 }
+
+/* --- generic --- */
+[hidden] { display: none !important; }
+.alert.final { background: #e6f0fb; color: #163d66; font-weight: 600; }
+.big-chip { padding: .45rem .9rem; font-size: 1rem; }
+.type-choice { flex-direction: row; flex-wrap: wrap; gap: .5rem; }
+
+/* --- volleyball membership --- */
+.membership { transition: box-shadow .3s; }
+.membership.attention { box-shadow: 0 0 0 4px #f2b705; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .5rem; margin-top: .6rem; }
+.choice {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .15rem; text-align: left; white-space: normal;
+  padding: .7rem .8rem; border-width: 2px;
+}
+.choice .fee { font-size: 1.2rem; font-weight: 700; color: var(--primary-dark); }
+.choice.on { border-color: var(--primary); background: var(--on-soft); }
+.choice.suggested { border-style: dashed; border-color: var(--primary); }
+.choice:disabled { cursor: default; opacity: .8; }
+.my-fee { margin: .6rem 0 0; font-weight: 600; }
+.my-fee:empty { display: none; }
+.grid-wrap.locked { opacity: .45; }
+
+/* --- participant list --- */
+.people-list { list-style: none; padding: 0; margin: .4rem 0 0; display: flex; flex-direction: column; }
+.people-list li { padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.person { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.person.me .person-name { font-weight: 700; }
+.person-name { flex: 1; min-width: 8rem; }
+.person-info { display: flex; align-items: center; gap: .5rem; }
+.person-info .fee { font-weight: 600; min-width: 4.5rem; text-align: right; }
+.membership-select { width: auto; padding: .25rem .4rem; font-size: .85rem; }
+.people-list .separator { font-weight: 700; color: var(--muted); padding-top: .9rem; border-bottom: none; }
+.people-list .total { font-weight: 700; border-bottom: none; }
+.small-danger { padding: .25rem .6rem; font-size: .85rem; color: var(--danger); border-color: #f1c6c0; }
+.small-danger:hover { background: #fde8e6; }

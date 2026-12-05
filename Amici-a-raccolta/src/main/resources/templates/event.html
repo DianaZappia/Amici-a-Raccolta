@@ -5,12 +5,22 @@
 <header th:replace="~{fragments :: header}"></header>
 <main class="container" id="app" th:data-event-id="${event.id}">
     <div class="page-title">
-        <h1 th:text="${event.title}">Titolo</h1>
+        <h1 th:text="(${event.type.name() == 'VOLLEYBALL'} ? '🏐 ' : '') + ${event.title}">Titolo</h1>
         <a th:if="${currentUser.admin}" th:href="@{/admin/events/{id}(id=${event.id})}" class="button small">Gestisci evento</a>
     </div>
     <p class="description" th:if="${event.description}" th:text="${event.description}"></p>
 
+    <div class="alert final" id="final" hidden></div>
+    <div class="alert warn" id="notice" role="alert" hidden></div>
     <div class="alert warn" th:unless="${event.votingOpen}">Le votazioni sono chiuse: puoi solo vedere i risultati.</div>
+
+    <!-- Volleyball: membership declaration (required before voting) and costs -->
+    <section class="card membership" id="membership" hidden>
+        <h2>Sei tesserato/a?</h2>
+        <p class="hint" id="membership-hint">Rispondi per partecipare: serve a calcolare la tua quota.</p>
+        <div class="choices" id="membership-choices"></div>
+        <p class="my-fee" id="my-fee"></p>
+    </section>
 
     <section class="card best" id="best" hidden>
         <h2>Le opzioni migliori finora</h2>
@@ -33,15 +43,16 @@
         <p class="hint">Il numero indica quante persone sono disponibili. Tocca una casella per vedere chi.</p>
     </div>
 
-    <div class="grid-wrap">
+    <div class="grid-wrap" id="grid-wrap">
         <table class="grid" id="grid"></table>
     </div>
 
     <div class="card detail" id="detail" hidden></div>
 
-    <section class="people">
-        <h2>Hanno risposto (<span id="people-count">0</span>)</h2>
-        <p id="people" class="muted"></p>
+    <section class="card people">
+        <h2><span id="people-title">Hanno risposto</span> (<span id="people-count">0</span>)</h2>
+        <p class="hint" id="costs" hidden></p>
+        <ul id="people" class="people-list"></ul>
     </section>
 </main>
 <script th:src="@{/js/grid.js}"></script>

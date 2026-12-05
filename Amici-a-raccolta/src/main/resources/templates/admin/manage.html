@@ -3,14 +3,17 @@
 <head th:replace="~{fragments :: head('Gestisci: ' + ${event.title})}"></head>
 <body>
 <header th:replace="~{fragments :: header}"></header>
-<main class="container" id="admin-app" th:data-event-id="${event.id}">
+<main class="container" id="admin-app" th:data-event-id="${event.id}"
+      th:with="volleyball=${event.type.name() == 'VOLLEYBALL'}">
     <div class="page-title">
-        <h1 th:text="'Gestisci: ' + ${event.title}">Gestisci</h1>
+        <h1 th:text="(${volleyball} ? '🏐 ' : '') + 'Gestisci: ' + ${event.title}">Gestisci</h1>
         <a th:href="@{/events/{id}(id=${event.id})}" class="button primary">Vai all'evento →</a>
     </div>
 
     <div class="alert ok" th:if="${message}" th:text="${message}"></div>
-    <div class="alert error" th:if="${error}" th:text="${error}"></div>
+    <div class="alert error" th:if="${errors}">
+        <p th:each="e : ${errors}" th:text="${e}"></p>
+    </div>
 
     <section class="card">
         <h2>Link da mandare agli amici</h2>
@@ -18,22 +21,50 @@
             <input id="share-url" th:value="${shareUrl}" readonly>
             <button type="button" class="button" id="copy-btn">Copia</button>
         </div>
+        <p class="hint">L'elenco dei partecipanti, con il pulsante per rimuoverli, è nella pagina dell'evento.</p>
     </section>
 
-    <section class="card">
-        <h2>Dettagli</h2>
-        <form th:action="@{/admin/events/{id}(id=${event.id})}" method="post" class="stack">
-            <label>Titolo <input name="title" th:value="${event.title}" required maxlength="120"></label>
+    <form th:action="@{/admin/events/{id}(id=${event.id})}" th:object="${form}" method="post" class="stack" id="settings-form">
+        <section class="card stack">
+            <h2>Dettagli</h2>
+            <label>Titolo <input th:field="*{title}" required maxlength="120"></label>
             <label>Descrizione
-                <textarea name="description" rows="3" maxlength="2000" th:text="${event.description}"></textarea>
+                <textarea th:field="*{description}" rows="3" maxlength="2000"></textarea>
             </label>
             <label class="inline">
-                <input type="checkbox" name="votingOpen" value="true" th:checked="${event.votingOpen}">
+                <input type="checkbox" th:field="*{votingOpen}">
                 Votazioni aperte (togli la spunta per chiuderle)
             </label>
-            <button type="submit" class="primary">Salva</button>
-        </form>
-    </section>
+        </section>
+
+        <section class="card stack">
+            <h2>📌 Data e orario definitivi</h2>
+            <p class="hint">Quando avete deciso, fissa il giorno (e se vuoi l'orario): verrà mostrato in alto a tutti.
+                Lascia vuoto l'orario se è ancora da definire.</p>
+            <div class="row">
+                <label>Giorno <input type="date" th:field="*{finalDate}"></label>
+                <label>Dalle <input type="time" th:field="*{finalStart}" step="900"></label>
+                <label>Alle <input type="time" th:field="*{finalEnd}" step="900"></label>
+            </div>
+        </section>
+
+        <section class="card stack" th:if="${volleyball}">
+            <h2>🏐 Costi</h2>
+            <div class="row">
+                <label>Costo campo all'ora (€) <input type="number" th:field="*{courtHourlyCost}" min="0" step="0.01"></label>
+                <label>Ore di campo <input type="number" th:field="*{courtHours}" min="0.5" step="0.5">
+                    <small class="muted">si aggiorna da solo quando fissi l'orario</small></label>
+                <label>Numero di persone <input type="number" th:field="*{maxPeople}" min="1" max="100">
+                    <small class="muted">massimo iscritti e divisore del costo del campo</small></label>
+            </div>
+            <div class="row">
+                <label>Quota giornaliera non tesserati (€) <input type="number" th:field="*{dailyFee}" min="0" step="0.01"></label>
+                <label>Costo tessera (€) <input type="number" th:field="*{membershipFee}" min="0" step="0.01"></label>
+            </div>
+        </section>
+
+        <button type="submit" class="primary big">Salva modifiche</button>
+    </form>
 
     <section class="card">
         <h2>Fasce orarie</h2>
