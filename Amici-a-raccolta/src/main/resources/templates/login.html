@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Accedi')}"></head>
+<body class="center-page">
+<main class="card login-card">
+    <h1>📅 Amici a raccolta</h1>
+    <p class="muted">Scrivi il tuo nome e cognome per segnare quando sei disponibile.
+        Usa sempre lo stesso nome, così ritrovi le tue risposte.</p>
+
+    <div class="alert error" th:if="${error}" th:text="${error}">Errore</div>
+
+    <form th:action="@{/login}" method="post" class="stack">
+        <input type="hidden" name="next" th:value="${next}">
+        <label>Nome
+            <input name="firstName" th:value="${firstName}" required maxlength="60"
+                   autocomplete="given-name" th:autofocus="${askPassword == null}">
+        </label>
+        <label>Cognome
+            <input name="lastName" th:value="${lastName}" required maxlength="60"
+                   autocomplete="family-name">
+        </label>
+        <label th:if="${askPassword}">Password admin
+            <input type="password" name="password" required autocomplete="current-password" autofocus>
+        </label>
+        <button type="submit" class="primary big">Entra</button>
+    </form>
+</main>
+</body>
+</html>

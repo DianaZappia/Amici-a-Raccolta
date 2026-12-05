@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · Amici a raccolta'">Amici a raccolta</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header th:fragment="header" class="topbar">
+    <a class="brand" th:href="@{/}">📅 Amici a raccolta</a>
+    <div class="topbar-right" th:if="${currentUser != null}">
+        <span class="who">
+            <span th:text="${currentUser.name}">Mario Rossi</span>
+            <span class="badge" th:if="${currentUser.admin}">admin</span>
+        </span>
+        <form th:action="@{/logout}" method="post">
+            <button type="submit" class="link-button">Esci</button>
+        </form>
+    </div>
+</header>
+</body>
+</html>

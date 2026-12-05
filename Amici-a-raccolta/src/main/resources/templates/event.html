@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head(${event.title})}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="container" id="app" th:data-event-id="${event.id}">
+    <div class="page-title">
+        <h1 th:text="${event.title}">Titolo</h1>
+        <a th:if="${currentUser.admin}" th:href="@{/admin/events/{id}(id=${event.id})}" class="button small">Gestisci evento</a>
+    </div>
+    <p class="description" th:if="${event.description}" th:text="${event.description}"></p>
+
+    <div class="alert warn" th:unless="${event.votingOpen}">Le votazioni sono chiuse: puoi solo vedere i risultati.</div>
+
+    <section class="card best" id="best" hidden>
+        <h2>Le opzioni migliori finora</h2>
+        <ol id="best-list"></ol>
+    </section>
+
+    <div class="tabs" role="tablist">
+        <button role="tab" class="tab active" data-mode="vote" th:if="${event.votingOpen}">✋ Le mie disponibilità</button>
+        <button role="tab" class="tab" data-mode="results" th:classappend="${event.votingOpen} ? '' : 'active'">👥 Risultati</button>
+    </div>
+
+    <div class="toolbar" id="vote-help">
+        <p class="hint">
+            Tocca le caselle in cui sei libero. Tocca il <b>giorno</b> per selezionare tutta la riga,
+            l'<b>orario</b> per tutta la colonna. Dal computer puoi anche trascinare.
+        </p>
+        <span class="save-status" id="save-status" aria-live="polite"></span>
+    </div>
+    <div class="toolbar" id="results-help" hidden>
+        <p class="hint">Il numero indica quante persone sono disponibili. Tocca una casella per vedere chi.</p>
+    </div>
+
+    <div class="grid-wrap">
+        <table class="grid" id="grid"></table>
+    </div>
+
+    <div class="card detail" id="detail" hidden></div>
+
+    <section class="people">
+        <h2>Hanno risposto (<span id="people-count">0</span>)</h2>
+        <p id="people" class="muted"></p>
+    </section>
+</main>
+<script th:src="@{/js/grid.js}"></script>
+<script th:src="@{/js/event.js}"></script>
+</body>
+</html>
