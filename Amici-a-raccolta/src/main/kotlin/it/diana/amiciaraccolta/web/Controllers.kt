@@ -101,7 +101,9 @@ class EventPageController(private val events: EventService) {
 
     @GetMapping("/events/{id}")
     fun event(@PathVariable id: Long, model: Model): String {
-        model.addAttribute("event", events.get(id))
+        val event = events.get(id)
+        model.addAttribute("event", event)
+        model.addAttribute("gymHtml", GymMessage.toHtml(event.gymMessage))
         return "event"
     }
 }
@@ -179,8 +181,12 @@ class AdminController(private val events: EventService) {
             model.addAttribute("errors", errors)
             return manage(id, model, request)
         }
-        events.update(id, request.currentUser(), form)
-        redirect.addFlashAttribute("message", "Modifiche salvate.")
+        val filled = events.update(id, request.currentUser(), form)
+        redirect.addFlashAttribute(
+            "message",
+            if (filled) "Modifiche salvate. Ho compilato palestra, indirizzo, data e orario leggendo il messaggio: controlla che sia tutto giusto."
+            else "Modifiche salvate.",
+        )
         return "redirect:/admin/events/$id"
     }
 
@@ -210,6 +216,7 @@ class AdminController(private val events: EventService) {
         finalEnd = e.finalEnd
         venueName = e.venueName
         venueAddress = e.venueAddress
+        gymMessage = e.gymMessage
         (e.pricing() ?: Pricing.DEFAULT).let {
             courtHourlyCost = it.courtHourlyCost
             courtHours = it.courtHours

@@ -58,6 +58,10 @@
                 <label>Indirizzo <input th:field="*{venueAddress}" maxlength="300" placeholder="Es. Via Roma 1, Torino">
                     <small class="muted">serve per mostrare la mappa nella pagina dell'evento</small></label>
             </div>
+            <label>Messaggio del proprietario della palestra <span class="muted">(facoltativo)</span>
+                <textarea th:field="*{gymMessage}" rows="10" maxlength="4000"
+                          placeholder="Incolla qui il messaggio con la conferma della prenotazione e le regole"></textarea>
+                <small class="muted">Lo vedono tutti nella pagina dell'evento. Le parti tra *asterischi* diventano in grassetto, le righe che iniziano con - o * diventano un elenco.</small></label>
             <div class="row">
                 <label>Costo campo all'ora (€) <input type="number" th:field="*{courtHourlyCost}" min="0" step="0.01"></label>
                 <label>Ore di campo <input type="number" th:field="*{courtHours}" min="0.5" step="0.5">

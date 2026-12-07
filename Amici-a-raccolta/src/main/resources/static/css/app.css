@@ -216,3 +216,8 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .team { background: var(--on-soft); border-radius: 8px; padding: .6rem .9rem; }
 .team h3 { margin: 0 0 .3rem; }
 .team ul { margin: 0; padding-left: 1.1rem; }
+
+/* --- message from the gym owner --- */
+.gym-text p { margin: .5rem 0; }
+.gym-text ul { margin: .4rem 0; padding-left: 1.2rem; }
+.gym-text li { margin: .25rem 0; }

@@ -58,6 +58,9 @@ class Event(
     /** Text to search on Google Maps, or null when no place was entered. */
     fun mapQuery(): String? = listOfNotNull(venueName, venueAddress).joinToString(", ").ifBlank { null }
 
+    /** Message from the gym owner (booking confirmation and rules), pasted by the admin and shown to everybody. */
+    @Column(length = 4000) var gymMessage: String? = null
+
     fun applyVenue(name: String?, address: String?) {
         venueName = name?.trim()?.ifBlank { null }
         venueAddress = address?.trim()?.ifBlank { null }

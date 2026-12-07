@@ -30,6 +30,10 @@
                 th:title="'Mappa: ' + ${event.mapQuery()}"
                 th:src="@{https://www.google.com/maps(q=${event.mapQuery()},output=embed)}"></iframe>
     </section>
+    <section class="card gym-message" th:if="${gymHtml != null}">
+        <h2>ℹ️ Informazioni dalla palestra</h2>
+        <div class="gym-text" th:utext="${gymHtml}"></div>
+    </section>
     <div class="alert warn" id="notice" role="alert" hidden></div>
     <div class="alert warn" th:unless="${event.votingOpen}">Le votazioni sono chiuse: puoi solo vedere i risultati.</div>
 

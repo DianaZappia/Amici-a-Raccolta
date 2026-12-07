@@ -127,4 +127,33 @@ class CassaESquadreTests(@Autowired val mvc: MockMvc) {
         mvc.perform(post("/api/admin/events/$ev/teams").session(admin)).andExpect(status().isBadRequest)
         mvc.perform(get("/admin/events/$ev/cassa").session(admin)).andExpect(status().isNotFound)
     }
+
+    @Test
+    fun `gym owner message is saved by the admin and shown formatted to everybody`() {
+        val admin = admin()
+        val ev = createEvent(admin, "VOLLEYBALL", 4)
+        val friend = login("Leggo", "Messaggio")
+        mvc.perform(get("/events/$ev").session(friend))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Informazioni dalla palestra"))))
+
+        mvc.perform(
+            post("/admin/events/$ev").session(admin)
+                .param("title", "Partita").param("votingOpen", "true")
+                .param("courtHourlyCost", "50").param("courtHours", "2").param("maxPeople", "4")
+                .param("dailyFee", "3").param("membershipFee", "15")
+                .param("gymMessage", "Conferma *1 campo, pal. Vigone, v. Vigone 70, Sab. 05/12/26, ore 16/18* a nome *Diana.*" + System.lineSeparator() + "- spogliatoi <b>x</b>")
+        ).andExpect(status().is3xxRedirection)
+
+        val html = mvc.perform(get("/events/$ev").session(friend)).andExpect(status().isOk).andReturn().response.contentAsString
+        kotlin.test.assertContains(html, "Informazioni dalla palestra")
+        kotlin.test.assertContains(html, "<strong>1 campo, pal. Vigone, v. Vigone 70, Sab. 05/12/26, ore 16/18</strong>")
+        // The gym and the time of the match were filled in from the confirmation line
+        mvc.perform(get("/admin/events/$ev").session(admin))
+            .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("venueName", org.hamcrest.Matchers.equalTo("pal. Vigone"))))
+            .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("venueAddress", org.hamcrest.Matchers.equalTo("v. Vigone 70"))))
+            .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("finalDate", org.hamcrest.Matchers.equalTo(java.time.LocalDate.of(2026, 12, 5)))))
+            .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("finalStart", org.hamcrest.Matchers.equalTo(java.time.LocalTime.of(16, 0)))))
+            .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("finalEnd", org.hamcrest.Matchers.equalTo(java.time.LocalTime.of(18, 0)))))
+        kotlin.test.assertContains(html, "<li>spogliatoi &lt;b&gt;x&lt;/b&gt;</li>")
+    }
 }

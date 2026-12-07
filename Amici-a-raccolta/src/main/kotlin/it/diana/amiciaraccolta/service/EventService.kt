@@ -23,6 +23,7 @@ class ApiException(val status: HttpStatus, val code: String, override val messag
 open class VolleyballFields {
     var venueName: String? = null
     var venueAddress: String? = null
+    var gymMessage: String? = null
     var courtHourlyCost: BigDecimal? = Pricing.DEFAULT.courtHourlyCost
     var courtHours: BigDecimal? = Pricing.DEFAULT.courtHours
     var maxPeople: Int? = Pricing.DEFAULT.people
@@ -36,6 +37,7 @@ open class VolleyballFields {
         if (maxPeople == null || maxPeople!! !in 1..100) add("Il numero di persone deve essere tra 1 e 100.")
         if ((venueName?.trim()?.length ?: 0) > 120) add("Nome della palestra troppo lungo (max 120 caratteri).")
         if ((venueAddress?.trim()?.length ?: 0) > 300) add("Indirizzo troppo lungo (max 300 caratteri).")
+        if ((gymMessage?.length ?: 0) > GymMessage.MAX_LENGTH) add("Il messaggio della palestra è troppo lungo (max ${GymMessage.MAX_LENGTH} caratteri).")
     }
 
     fun toPricing() = Pricing(courtHourlyCost!!, courtHours!!, maxPeople!!, dailyFee!!, membershipFee!!)
@@ -363,7 +365,7 @@ class EventService(
     }
 
     @Transactional
-    fun update(eventId: Long, actor: CurrentUser, f: EventSettingsForm) {
+    fun update(eventId: Long, actor: CurrentUser, f: EventSettingsForm): Boolean {
         requireAdmin(actor)
         val e = find(eventId)
         val errors = settingsErrors(e, f)
@@ -377,7 +379,30 @@ class EventService(
         if (e.type == EventType.VOLLEYBALL) {
             e.applyPricing(f.toPricing())
             e.applyVenue(f.venueName, f.venueAddress)
+            val message = f.gymMessage?.trim()?.ifBlank { null }
+            val changed = message != e.gymMessage
+            e.gymMessage = message
+            // A new message fills in gym and time of the match from its confirmation line.
+            val booking = if (changed) GymMessage.parseBooking(message) else null
+            if (booking != null) return applyBooking(e, booking)
         }
+        return false
+    }
+
+    /** Copies what could be read from the gym message; returns true if something was filled in. */
+    private fun applyBooking(e: Event, b: Booking): Boolean {
+        var any = false
+        if (b.venueName != null) { e.applyVenue(b.venueName, b.venueAddress); any = true }
+        if (b.date != null) {
+            e.finalDate = b.date
+            e.finalStart = b.start
+            e.finalEnd = if (b.start != null) b.end else null
+            if (b.start != null && b.end != null) {
+                e.courtHours = BigDecimal(ChronoUnit.MINUTES.between(b.start, b.end)).divide(BigDecimal(60), 2, java.math.RoundingMode.HALF_UP)
+            }
+            any = true
+        }
+        return any
     }
 
     @Transactional
