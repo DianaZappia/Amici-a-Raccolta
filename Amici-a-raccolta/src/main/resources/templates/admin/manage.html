@@ -7,7 +7,10 @@
       th:with="volleyball=${event.type.name() == 'VOLLEYBALL'}">
     <div class="page-title">
         <h1 th:text="(${volleyball} ? '🏐 ' : '') + 'Gestisci: ' + ${event.title}">Gestisci</h1>
-        <a th:href="@{/events/{id}(id=${event.id})}" class="button primary">Vai all'evento →</a>
+        <span>
+            <a th:if="${volleyball}" th:href="@{/admin/events/{id}/cassa(id=${event.id})}" class="button">💶 Cassa e squadre</a>
+            <a th:href="@{/events/{id}(id=${event.id})}" class="button primary">Vai all'evento →</a>
+        </span>
     </div>
 
     <div class="alert ok" th:if="${message}" th:text="${message}"></div>

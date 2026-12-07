@@ -134,6 +134,12 @@ data class RosterEntry(
     val fee: BigDecimal,
     /** false = on the waiting list (beyond the number of players). */
     val confirmed: Boolean,
+    /** Admin only (null for everybody else). */
+    val paid: Boolean? = null,
+    /** Admin only (null for everybody else). */
+    val strong: Boolean? = null,
+    /** 1 or 2 once the teams are generated and valid, otherwise null. */
+    val team: Int? = null,
 )
 data class VolleyballView(
     val courtHourlyCost: BigDecimal,
@@ -148,6 +154,8 @@ data class VolleyballView(
     val myMembership: Membership?,
     /** Pre-selected choice, from what the person declared in previous events. */
     val suggestedMembership: Membership?,
+    /** The teams were generated and cover every confirmed player. */
+    val teamsReady: Boolean = false,
 )
 data class EventView(
     val id: Long,
@@ -270,10 +278,16 @@ class EventService(
 
     private fun volleyballView(p: Pricing, eventResponses: List<EventResponse>, user: CurrentUser): VolleyballView {
         val ordered = eventResponses.sortedBy { it.id }
+        // Teams are shown only while every confirmed player has one (a late change hides them).
+        val teamsReady = ordered.take(p.people).let { c -> c.isNotEmpty() && c.all { it.team != null } }
         val roster = ordered.mapIndexed { i, r ->
+            val confirmed = i < p.people
             RosterEntry(
                 r.participant.id!!, r.participant.displayName, auth.isAdmin(r.participant),
-                r.membership, p.fee(r.membership), confirmed = i < p.people,
+                r.membership, p.fee(r.membership), confirmed = confirmed,
+                paid = if (user.admin) r.paid == true else null,
+                strong = if (user.admin) r.participant.strong == true else null,
+                team = if (teamsReady && confirmed) r.team else null,
             )
         }
         val mine = ordered.find { it.participant.id == user.participantId }
@@ -282,7 +296,7 @@ class EventService(
         }
         return VolleyballView(
             p.courtHourlyCost, p.courtHours, p.people, p.dailyFee, p.membershipFee, p.courtTotal, p.share,
-            roster, mine?.membership, suggested,
+            roster, mine?.membership, suggested, teamsReady,
         )
     }
 
@@ -388,7 +402,47 @@ class EventService(
             ?: throw ApiException(HttpStatus.NOT_FOUND, "NOT_PARTICIPANT", "Questa persona non partecipa all'evento.")
         availabilities.deleteByParticipantAndEvent(participantId, eventId)
         responses.delete(response)
+        // The teams no longer match the players: the admin generates them again.
+        responses.findByEventWithParticipant(eventId).forEach { it.team = null }
     }
+
+    /** Volleyball: the admin ticks / unticks "has paid". */
+    @Transactional
+    fun setPaid(eventId: Long, actor: CurrentUser, participantId: Long, paid: Boolean) {
+        requireAdmin(actor)
+        requireVolleyball(find(eventId))
+        participantResponse(eventId, participantId).paid = paid
+    }
+
+    /** Volleyball: only the admin decides who is strong (used to balance the teams). */
+    @Transactional
+    fun setStrong(eventId: Long, actor: CurrentUser, participantId: Long, strong: Boolean) {
+        requireAdmin(actor)
+        requireVolleyball(find(eventId))
+        participantResponse(eventId, participantId).participant.strong = strong
+    }
+
+    /** Splits the confirmed players into two balanced teams; allowed only when all places are taken. */
+    @Transactional
+    fun generateTeams(eventId: Long, actor: CurrentUser) {
+        requireAdmin(actor)
+        val event = find(eventId)
+        requireVolleyball(event)
+        val places = event.pricing()!!.people
+        val ordered = responses.findByEventWithParticipant(eventId).sortedBy { it.id }
+        if (ordered.size < places) {
+            throw ApiException(
+                HttpStatus.CONFLICT, "NOT_FULL",
+                "Servono $places iscritti per generare le squadre (ora sono ${ordered.size}).",
+            )
+        }
+        val teams = TeamGenerator.split(ordered.take(places).map { it.participant.id!! to (it.participant.strong == true) })
+        ordered.forEach { it.team = teams[it.participant.id] }
+    }
+
+    private fun participantResponse(eventId: Long, participantId: Long): EventResponse =
+        responses.findByEventIdAndParticipantId(eventId, participantId)
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "NOT_PARTICIPANT", "Questa persona non partecipa all'evento.")
 
     /** Admin correction of what a person declared about the membership. */
     @Transactional
