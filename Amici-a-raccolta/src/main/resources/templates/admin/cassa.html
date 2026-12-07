@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="it" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Cassa: ' + ${event.title})}"></head>
+<body>
+<header th:replace="~{fragments :: header}"></header>
+<main class="container" id="cassa" th:data-event-id="${event.id}">
+    <div class="page-title">
+        <h1 th:text="'💶 Cassa: ' + ${event.title}">Cassa</h1>
+        <a th:href="@{/events/{id}(id=${event.id})}" class="button">← Evento</a>
+    </div>
+    <div class="alert warn" id="notice" role="alert" hidden></div>
+
+    <section class="card">
+        <div class="cassa-total" id="cassa-total" aria-live="polite"></div>
+        <ul id="cassa-list" class="people-list cassa-list"></ul>
+    </section>
+
+    <section class="card">
+        <h2>Squadre</h2>
+        <p class="hint" id="teams-hint"></p>
+        <button type="button" class="button primary" id="teams-btn">Genera squadre</button>
+        <div class="teams" id="teams"></div>
+    </section>
+</main>
+<script th:src="@{/js/cassa.js}"></script>
+</body>
+</html>

@@ -19,6 +19,9 @@ class Participant(
 ) {
     /** Volleyball club membership: null = never declared. Updated when the person declares it for an event. */
     var member: Boolean? = null
+
+    /** Volleyball: set by the admin only, used to balance the teams. Null = not strong. */
+    var strong: Boolean? = null
 }
 
 /** An event for which availabilities are collected. */
@@ -54,6 +57,9 @@ class Event(
 
     /** Text to search on Google Maps, or null when no place was entered. */
     fun mapQuery(): String? = listOfNotNull(venueName, venueAddress).joinToString(", ").ifBlank { null }
+
+    /** Message from the gym owner (booking confirmation and rules), pasted by the admin and shown to everybody. */
+    @Column(length = 4000) var gymMessage: String? = null
 
     fun applyVenue(name: String?, address: String?) {
         venueName = name?.trim()?.ifBlank { null }
@@ -125,6 +131,12 @@ class EventResponse(
     /** Volleyball only: what the person declared about the membership for this event. */
     @Convert(converter = MembershipConverter::class)
     var membership: Membership? = null
+
+    /** Volleyball: the admin collected the money. Null = not paid. */
+    var paid: Boolean? = null
+
+    /** Volleyball: team 1 or 2 once the admin generated the teams. */
+    var team: Int? = null
 }
 
 enum class EventType { GENERIC, VOLLEYBALL }

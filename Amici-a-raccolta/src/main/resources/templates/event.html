@@ -6,7 +6,10 @@
 <main class="container" id="app" th:data-event-id="${event.id}">
     <div class="page-title">
         <h1 th:text="(${event.type.name() == 'VOLLEYBALL'} ? '🏐 ' : '') + ${event.title}">Titolo</h1>
-        <a th:if="${currentUser.admin}" th:href="@{/admin/events/{id}(id=${event.id})}" class="button small">Gestisci evento</a>
+        <span th:if="${currentUser.admin}">
+            <a th:if="${event.type.name() == 'VOLLEYBALL'}" th:href="@{/admin/events/{id}/cassa(id=${event.id})}" class="button small primary">💶 Cassa e squadre</a>
+            <a th:href="@{/admin/events/{id}(id=${event.id})}" class="button small">Gestisci evento</a>
+        </span>
     </div>
     <p class="description" th:if="${event.description}" th:text="${event.description}"></p>
 
@@ -27,6 +30,10 @@
                 th:title="'Mappa: ' + ${event.mapQuery()}"
                 th:src="@{https://www.google.com/maps(q=${event.mapQuery()},output=embed)}"></iframe>
     </section>
+    <section class="card gym-message" th:if="${gymHtml != null}">
+        <h2>ℹ️ Informazioni dalla palestra</h2>
+        <div class="gym-text" th:utext="${gymHtml}"></div>
+    </section>
     <div class="alert warn" id="notice" role="alert" hidden></div>
     <div class="alert warn" th:unless="${event.votingOpen}">Le votazioni sono chiuse: puoi solo vedere i risultati.</div>
 
@@ -36,6 +43,11 @@
         <p class="hint" id="membership-hint">Rispondi per partecipare: serve a calcolare la tua quota.</p>
         <div class="choices" id="membership-choices"></div>
         <p class="my-fee" id="my-fee"></p>
+    </section>
+
+    <section class="card" id="teams-public" hidden>
+        <h2>🏐 Squadre</h2>
+        <div class="teams" id="teams-public-list"></div>
     </section>
 
     <section class="card best" id="best" hidden>

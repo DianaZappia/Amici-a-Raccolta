@@ -2,6 +2,8 @@ package it.diana.amiciaraccolta.web
 
 import it.diana.amiciaraccolta.auth.*
 import it.diana.amiciaraccolta.domain.Event
+import it.diana.amiciaraccolta.domain.EventType
+import org.springframework.http.HttpStatus
 import it.diana.amiciaraccolta.domain.Membership
 import it.diana.amiciaraccolta.domain.Pricing
 import it.diana.amiciaraccolta.service.*
@@ -99,7 +101,9 @@ class EventPageController(private val events: EventService) {
 
     @GetMapping("/events/{id}")
     fun event(@PathVariable id: Long, model: Model): String {
-        model.addAttribute("event", events.get(id))
+        val event = events.get(id)
+        model.addAttribute("event", event)
+        model.addAttribute("gymHtml", GymMessage.toHtml(event.gymMessage))
         return "event"
     }
 }
@@ -177,9 +181,24 @@ class AdminController(private val events: EventService) {
             model.addAttribute("errors", errors)
             return manage(id, model, request)
         }
-        events.update(id, request.currentUser(), form)
-        redirect.addFlashAttribute("message", "Modifiche salvate.")
+        val filled = events.update(id, request.currentUser(), form)
+        redirect.addFlashAttribute(
+            "message",
+            if (filled) "Modifiche salvate. Ho compilato palestra, indirizzo, data e orario leggendo il messaggio: controlla che sia tutto giusto."
+            else "Modifiche salvate.",
+        )
         return "redirect:/admin/events/$id"
+    }
+
+    /** Volleyball cash desk: who has to pay how much, with a tick when they paid. */
+    @GetMapping("/{id}/cassa")
+    fun cassa(@PathVariable id: Long, model: Model): String {
+        val event = events.get(id)
+        if (event.type != EventType.VOLLEYBALL) {
+            throw ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Questa pagina esiste solo per la pallavolo.")
+        }
+        model.addAttribute("event", event)
+        return "admin/cassa"
     }
 
     @PostMapping("/{id}/delete")
@@ -197,6 +216,7 @@ class AdminController(private val events: EventService) {
         finalEnd = e.finalEnd
         venueName = e.venueName
         venueAddress = e.venueAddress
+        gymMessage = e.gymMessage
         (e.pricing() ?: Pricing.DEFAULT).let {
             courtHourlyCost = it.courtHourlyCost
             courtHours = it.courtHours
@@ -213,10 +233,33 @@ class AdminApiController(private val events: EventService) {
 
     data class ActiveRequest(val active: Boolean)
     data class MembershipRequest(val membership: Membership)
+    data class PaidRequest(val paid: Boolean)
+    data class StrongRequest(val strong: Boolean)
 
     @GetMapping
     fun view(@PathVariable id: Long, request: HttpServletRequest): EventView =
         events.view(id, request.currentUser(), includeInactive = true)
+
+    @PutMapping("/participants/{participantId}/paid")
+    fun paid(@PathVariable id: Long, @PathVariable participantId: Long, @RequestBody body: PaidRequest, request: HttpServletRequest): EventView {
+        val admin = request.currentUser()
+        events.setPaid(id, admin, participantId, body.paid)
+        return events.view(id, admin)
+    }
+
+    @PutMapping("/participants/{participantId}/strong")
+    fun strong(@PathVariable id: Long, @PathVariable participantId: Long, @RequestBody body: StrongRequest, request: HttpServletRequest): EventView {
+        val admin = request.currentUser()
+        events.setStrong(id, admin, participantId, body.strong)
+        return events.view(id, admin)
+    }
+
+    @PostMapping("/teams")
+    fun teams(@PathVariable id: Long, request: HttpServletRequest): EventView {
+        val admin = request.currentUser()
+        events.generateTeams(id, admin)
+        return events.view(id, admin)
+    }
 
     @PutMapping("/slots/{slotId}")
     fun setActive(@PathVariable id: Long, @PathVariable slotId: Long, @RequestBody body: ActiveRequest, request: HttpServletRequest) =

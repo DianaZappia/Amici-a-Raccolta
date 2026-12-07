@@ -268,7 +268,26 @@
     renderSide();
   }
 
+  /** Teams, once the admin generated them: visible to everybody. */
+  function renderTeams() {
+    const v = vb();
+    const box = $('teams-public');
+    box.hidden = !v || !v.teamsReady;
+    if (box.hidden) return;
+    const list = $('teams-public-list');
+    list.innerHTML = '';
+    for (const t of [1, 2]) {
+      const col = el('div', 'team');
+      col.appendChild(el('h3', null, 'Squadra ' + (t === 1 ? 'A' : 'B')));
+      const ul = el('ul');
+      v.roster.filter((r) => r.team === t).forEach((r) => ul.appendChild(el('li', r.id === me() ? 'me' : null, r.name)));
+      col.appendChild(ul);
+      list.appendChild(col);
+    }
+  }
+
   function renderSide() {
+    renderTeams();
     renderPeople();
     renderBest(people());
     renderFocus();
