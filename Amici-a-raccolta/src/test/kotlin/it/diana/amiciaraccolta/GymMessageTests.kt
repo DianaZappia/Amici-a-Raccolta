@@ -47,11 +47,22 @@ Conferma *1 campo, pal. Vigone, v. Vigone 70, Sab. 05/12/26, ore 16/18* a nome *
     @Test
     fun `booking line fills gym, address, date and time`() {
         val b = GymMessage.parseBooking(sample)!!
-        assertEquals("pal. Vigone", b.venueName)
-        assertEquals("v. Vigone 70", b.venueAddress)
+        assertEquals("Palestra Vigone", b.venueName)
+        assertEquals("Via Vigone 70", b.venueAddress)
         assertEquals(java.time.LocalDate.of(2026, 12, 5), b.date)
         assertEquals(java.time.LocalTime.of(16, 0), b.start)
         assertEquals(java.time.LocalTime.of(18, 0), b.end)
+    }
+
+    @Test
+    fun `street abbreviations are expanded`() {
+        fun addr(a: String) = GymMessage.parseBooking("Conferma *1 campo, Pal. X, $a, Sab. 05/12/26, ore 16/18* a nome *D*")!!.venueAddress
+        assertEquals("Via Vigone 70", addr("v. Vigone 70"))
+        assertEquals("Via Vigone 70", addr("V Vigone 70"))
+        assertEquals("Corso Francia 5", addr("c.so Francia 5"))
+        assertEquals("Piazza Castello 1", addr("p.za Castello 1"))
+        assertEquals("Via Roma 3", addr("Via Roma 3"))
+        assertEquals("Vicolo Stretto 2", addr("Vicolo Stretto 2"))
     }
 
     @Test

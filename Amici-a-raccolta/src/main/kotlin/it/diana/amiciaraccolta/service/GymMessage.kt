@@ -27,6 +27,20 @@ object GymMessage {
     private val dateRe = Regex("([0-9]{1,2})/([0-9]{1,2})/([0-9]{2,4})")
     private val timeRe = Regex("(?:ore +)?([0-9]{1,2})(?:[:.]([0-9]{2}))? *[/-] *([0-9]{1,2})(?:[:.]([0-9]{2}))?", RegexOption.IGNORE_CASE)
 
+    private val STREET_ABBREVIATIONS = mapOf(
+        "v" to "Via", "p.za" to "Piazza", "p.zza" to "Piazza", "pza" to "Piazza", "c.so" to "Corso", "cso" to "Corso",
+        "str" to "Strada", "l.go" to "Largo", "vle" to "Viale", "v.le" to "Viale", "s.da" to "Strada",
+    )
+    private val NAME_ABBREVIATIONS = mapOf("pal" to "Palestra", "pale" to "Palestra")
+
+    /** "v. Vigone 70" -> "Via Vigone 70": the first word is replaced when it is a known abbreviation (with or without the final dot). */
+    private fun expand(text: String, abbreviations: Map<String, String>): String {
+        val first = text.substringBefore(' ')
+        val rest = text.substring(first.length)
+        val full = abbreviations[first.trimEnd('.').lowercase()] ?: abbreviations[first.lowercase()] ?: return text
+        return full + rest.ifBlank { "" }
+    }
+
     fun toHtml(text: String?): String? {
         if (text.isNullOrBlank()) return null
         val out = StringBuilder()
@@ -76,8 +90,8 @@ object GymMessage {
         // What is left, without the number of courts, is the gym: first the name, then the address.
         parts = parts.filterIndexed { i, p -> i != timeAt && i != dateAt && !courts.matches(p) }
         return Booking(
-            venueName = parts.firstOrNull(),
-            venueAddress = parts.drop(1).joinToString(", ").ifBlank { null },
+            venueName = parts.firstOrNull()?.let { expand(it, NAME_ABBREVIATIONS) },
+            venueAddress = parts.drop(1).joinToString(", ") { expand(it, STREET_ABBREVIATIONS) }.ifBlank { null },
             date = date,
             start = times?.first,
             end = times?.second,

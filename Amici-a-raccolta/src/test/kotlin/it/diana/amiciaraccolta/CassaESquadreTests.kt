@@ -149,8 +149,8 @@ class CassaESquadreTests(@Autowired val mvc: MockMvc) {
         kotlin.test.assertContains(html, "<strong>1 campo, pal. Vigone, v. Vigone 70, Sab. 05/12/26, ore 16/18</strong>")
         // The gym and the time of the match were filled in from the confirmation line
         mvc.perform(get("/admin/events/$ev").session(admin))
-            .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("venueName", org.hamcrest.Matchers.equalTo("pal. Vigone"))))
-            .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("venueAddress", org.hamcrest.Matchers.equalTo("v. Vigone 70"))))
+            .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("venueName", org.hamcrest.Matchers.equalTo("Palestra Vigone"))))
+            .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("venueAddress", org.hamcrest.Matchers.equalTo("Via Vigone 70"))))
             .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("finalDate", org.hamcrest.Matchers.equalTo(java.time.LocalDate.of(2026, 12, 5)))))
             .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("finalStart", org.hamcrest.Matchers.equalTo(java.time.LocalTime.of(16, 0)))))
             .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty<Any>("finalEnd", org.hamcrest.Matchers.equalTo(java.time.LocalTime.of(18, 0)))))
